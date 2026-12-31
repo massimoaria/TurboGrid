@@ -1,62 +1,82 @@
-import { BitmapText, Container, Graphics, Text } from 'pixi.js';
-import { HUD_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { BitmapText, Container, Graphics } from 'pixi.js';
+import type { FieldEntry } from '../ai/field';
+import { HUD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import { t } from '../i18n';
-import type { Entrant } from '../sim/world';
-import { HELP_AREA } from './trackView';
+import type { Race } from '../sim/race';
+import { createText, FONT, formatTime } from './text';
 
-const FONT = 'Helvetica Neue, Arial, sans-serif';
+const TOWER_X = 712;
+const TOWER_END = WORLD_WIDTH - 8;
 
-export function formatTime(seconds: number | null): string {
-  if (seconds === null) return '-:--.--';
-  const hundredths = Math.floor(seconds * 100 + 1e-6);
-  const minutes = Math.floor(hundredths / 6000);
-  const rest = hundredths % 6000;
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${minutes}:${pad(Math.floor(rest / 100))}.${pad(rest % 100)}`;
+interface Chip {
+  background: Graphics;
+  swatch: Graphics;
+  code: BitmapText;
+  shown: number;
 }
 
+/** Top strip: the player's data on the left, live standings on the right. */
 export class Hud {
   readonly view = new Container();
-  private readonly lap: BitmapText;
-  private readonly time: BitmapText;
-  private readonly last: BitmapText;
-  private readonly best: BitmapText;
-  private readonly speed: BitmapText;
+  private readonly position = this.field(t('position'), 24);
+  private readonly lap = this.field(t('lap'), 132);
+  private readonly time = this.field(t('time'), 228);
+  private readonly best = this.field(t('best'), 392, 0xffd84d);
   private readonly boost = new Graphics();
+  private readonly chips: Chip[];
+  private readonly chipWidth: number;
   private boostKey = '';
-  private readonly controller: Text;
-  private readonly controllerLabel: Text;
 
-  constructor(private readonly boostTotal: () => number) {
-    this.view.addChild(new Graphics().rect(0, 0, WORLD_WIDTH, HUD_HEIGHT).fill(0x15161b));
-    this.lap = this.field(t('lap'), 40, 0xffffff);
-    this.time = this.field(t('time'), 190, 0xffffff);
-    this.last = this.field(t('last'), 430, 0xffffff);
-    this.best = this.field(t('best'), 670, 0xffd84d);
-    this.controllerLabel = this.label(t('controller'), 1010);
-    this.controller = new Text({
-      text: '',
-      style: { fontFamily: FONT, fontSize: 19, fontWeight: '600', fill: 0xffffff },
-      resolution: 2,
-    });
-    this.controller.position.set(1010, 31);
-    this.view.addChild(this.controller);
-    this.speed = this.field(t('speed'), 1440, 0xffffff);
-    this.label(t('boost'), 1650);
-    this.boost.position.set(1650, 30);
+  constructor(
+    private readonly race: Race,
+    private readonly entries: readonly FieldEntry[],
+    private readonly player: number,
+  ) {
+    this.view.addChildAt(new Graphics().rect(0, 0, WORLD_WIDTH, HUD_HEIGHT).fill(0x15161b), 0);
+    this.view.addChild(createText(t('boost'), 566, 9, 13, 0x9a9eab, '700'));
+    this.boost.position.set(566, 30);
     this.view.addChild(this.boost);
+    this.chipWidth = (TOWER_END - TOWER_X) / entries.length;
+    this.chips = entries.map((_, place) => this.createChip(place));
   }
 
-  update({ car, lap }: Entrant, controller: string | null): void {
-    this.controllerLabel.visible = controller !== null;
-    // Setting the same text again is free; a new one redraws the texture.
-    this.controller.text = (controller ?? '').slice(0, 36);
-    this.lap.text = String(Math.max(lap.completed, 0) + 1);
-    this.time.text = formatTime(lap.time);
-    this.last.text = formatTime(lap.last);
+  update(): void {
+    const { race, player } = this;
+    const entrant = race.world.entrants[player];
+    if (!entrant) return;
+    const { car, lap } = entrant;
+    const finished = race.finishTimes[player] ?? null;
+    this.position.text = `${race.standings.indexOf(player) + 1}/${race.standings.length}`;
+    this.lap.text = `${Math.min(Math.max(lap.completed, 0) + 1, race.laps)}/${race.laps}`;
+    this.time.text = formatTime(finished ?? Math.max(race.time, 0));
     this.best.text = formatTime(lap.best);
-    this.speed.text = String(Math.round(Math.hypot(car.vx, car.vy)));
-    this.drawBoost(car.boostCharges, this.boostTotal());
+    this.drawBoost(car.boostCharges, race.world.tuning.boostCharges);
+    race.standings.forEach((index, place) => this.updateChip(place, index));
+  }
+
+  private createChip(place: number): Chip {
+    const x = TOWER_X + place * this.chipWidth;
+    const background = new Graphics();
+    background.position.set(x, 8);
+    const swatch = new Graphics();
+    swatch.position.set(x + 8, 34);
+    const code = this.value(x + 26, 31, 18);
+    this.view.addChild(background, createText(String(place + 1), x + 8, 12, 14, 0xb9bdc9, '700'), swatch, code);
+    return { background, swatch, code, shown: -1 };
+  }
+
+  private updateChip(place: number, index: number): void {
+    const chip = this.chips[place];
+    const entry = this.entries[index];
+    if (!chip || !entry || chip.shown === index) return;
+    chip.shown = index;
+    chip.background
+      .clear()
+      .roundRect(0, 0, this.chipWidth - 4, HUD_HEIGHT - 16, 5)
+      .fill(entry.human ? 0x5a5e6e : 0x24262e);
+    if (entry.human) chip.background.stroke({ color: 0xffffff, width: 2 });
+    chip.swatch.clear().roundRect(0, 0, 12, 14, 3).fill(entry.livery.color).stroke({ color: 0xffffff, width: 1, alpha: 0.6 });
+    chip.code.text = entry.livery.code;
   }
 
   private drawBoost(charges: number, total: number): void {
@@ -71,57 +91,15 @@ export class Hud {
     }
   }
 
-  private label(text: string, x: number): Text {
-    const label = new Text({
-      text,
-      style: { fontFamily: FONT, fontSize: 13, fontWeight: '700', fill: 0x9a9eab, letterSpacing: 1.5 },
-      resolution: 2,
-    });
-    label.position.set(x, 9);
-    return this.view.addChild(label);
-  }
-
-  private field(text: string, x: number, color: number): BitmapText {
-    this.label(text, x);
-    const value = new BitmapText({
-      text: '',
-      style: { fontFamily: FONT, fontSize: 30, fontWeight: '700', fill: color },
-    });
-    value.position.set(x, 24);
-    this.view.addChild(value);
+  private value(x: number, y: number, fontSize: number, color = 0xffffff): BitmapText {
+    const value = new BitmapText({ text: '', style: { fontFamily: FONT, fontSize, fontWeight: '700', fill: color } });
+    value.position.set(x, y);
     return value;
   }
-}
 
-function centredText(text: string, y: number, fontSize: number, color: number): Text {
-  const line = new Text({
-    text,
-    style: { fontFamily: FONT, fontSize, fontWeight: '600', fill: color },
-    resolution: 2,
-  });
-  line.anchor.set(0.5);
-  line.position.set(WORLD_WIDTH / 2, y);
-  return line;
-}
-
-export function createHelp(): Container {
-  const help = new Container();
-  const lines = [t('helpDrive'), t('helpBoost'), t('helpPadDrive'), t('helpPadBoost')];
-  // The gap separates keyboard from controller.
-  const offsets = [-80, -40, 28, 68];
-  lines.forEach((text, i) => {
-    help.addChild(centredText(text, HELP_AREA.y + (offsets[i] ?? 0), 25, 0x4a2f18));
-  });
-  return help;
-}
-
-export function createPauseOverlay(): Container {
-  const overlay = new Container();
-  overlay.addChild(
-    new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill({ color: 0x0d0e12, alpha: 0.55 }),
-    centredText(t('paused'), WORLD_HEIGHT / 2 - 20, 90, 0xffffff),
-    centredText(t('pausedHint'), WORLD_HEIGHT / 2 + 56, 28, 0xffffff),
-  );
-  overlay.visible = false;
-  return overlay;
+  private field(label: string, x: number, color = 0xffffff): BitmapText {
+    const value = this.value(x, 26, 27, color);
+    this.view.addChild(createText(label, x, 9, 13, 0x9a9eab, '700'), value);
+    return value;
+  }
 }

@@ -1,6 +1,6 @@
 # Turbo Grid: piano di lavoro
 
-Stato: **piano approvato il 31/12/2026, fase 1 completata, in attesa della prova di guida**.
+Stato: **piano approvato il 31/12/2026, fase 1 approvata dall'utente, fase 2 completata, in attesa della prova dell'utente**.
 Le specifiche stanno in `CLAUDE.md`; qui ci sono solo ordine dei lavori, scelte e verifiche.
 
 ## Versioni
@@ -16,7 +16,7 @@ Le specifiche stanno in `CLAUDE.md`; qui ci sono solo ordine dei lavori, scelte 
 
 ## Scelte sui punti aperti delle specifiche
 
-1. **HUD:** fascia orizzontale in alto di 64 u, classifica dei 10 compresa. Le piste usano l'area y = 64-1080; il validatore lo controlla.
+1. **HUD:** fascia orizzontale in alto di 64 u, classifica dei 12 compresa. Le piste usano l'area y = 64-1080; il validatore lo controlla.
 2. **Erba già in fase 1** (le specifiche mettono le superfici in fase 2): senza una penalità fuori pista non si può giudicare la guida. Provvisoriamente i bordi dello schermo fermano l'auto.
 3. **Boost:** 3 cariche per tutti in gara singola. In campionato 3 sono la base e l'officina ne aggiunge.
 4. **Determinismo:** garantito a parità di motore JavaScript. Browser diversi possono differire nelle ultime cifre di sin/cos; senza multiplayer online non ha conseguenze.
@@ -56,7 +56,19 @@ Obiettivo: guidare un'auto da soli sull'Ovale del Sole, e divertirsi.
 - [x] Test: un pilota automatico minimo (solo nei test) chiude il giro in 12-22 s
 - [x] `lint`, `test`, `build` senza errori
 - [x] Prova nel browser: schermata, console, fps
-- [ ] **Stop: prova di guida dell'utente**
+- [x] **Prova di guida dell'utente: approvata**
+
+## Fase 2: Gara
+
+Obiettivo: completare una gara di 5 giri contro 11 IA.
+
+- [x] Muri ai due lati, urti fra auto, scia, riposizionamento
+- [x] Griglia da 12, conto alla rovescia, giri e checkpoint, classifica, contromano, fine gara
+- [x] IA: traiettoria a curvatura minima, profilo di velocità, sorpassi, errori, boost
+- [x] `npm run sim` con CSV
+- [x] Schermo: classifica, messaggi, risultati essenziali, scelta della difficoltà con i tasti 1-5
+- [x] Test, prova nel browser
+- [ ] **Stop: prova dell'utente**
 
 ## Fasi successive
 
@@ -64,8 +76,8 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 
 | Fase | Ordine dei lavori | Rischio principale |
 |---|---|---|
-| 2. Gara | muri → urti fra auto → checkpoint, giri, classifica → traiettoria e profilo di velocità → IA con sorpassi → riposizionamento → `npm run sim` di base | Ingorghi di 10 auto alla prima curva |
-| 3. Due giocatori | assegnazione dei controller (lettura e pausa già fatte in fase 1) → secondo giocatore → semaforo → HUD → risultati → pausa | Tasti simultanei non letti dalla tastiera |
+| 2. Gara | muri → urti fra auto → checkpoint, giri, classifica → traiettoria e profilo di velocità → IA con sorpassi → riposizionamento → `npm run sim` di base | Ingorghi di 12 auto alla prima curva |
+| 3. Più giocatori (fino a 4) | schermata di ingresso: ogni giocatore preme un tasto o un pulsante per scegliere il dispositivo → gara a 2-4 → semaforo → HUD → risultati → pausa | Tasti simultanei non letti dalla tastiera; riconoscere a colpo d'occhio 4 auto umane fra 12 |
 | 4. Contenuti | validatore piste → 8 piste (ponte per ultimo) → 6 auto → difficoltà e aiuti → menu | Far stare piste larghe 110-130 u nello schermo; livelli del ponte |
 | 5. Campionato | punti e spareggi → salvataggi con versione → officina → spesa dell'IA → premiazione | Miglioramenti che rendono impossibile la rimonta |
 | 6. Aspetto e suono | temi → luci → particelle → audio → animazioni | 60 fps con grafica integrata |
@@ -83,3 +95,7 @@ App desktop per **Windows x64** e **macOS ARM**, a partire dalla stessa build we
 - Pista allungata da 4326 a 4643 u: con la prima versione il giro durava 11,8 s, sotto il minimo di 12.
 - Sterzo reso più pronto dopo il confronto con un pilota simulato che usa solo tasti: a 150 ms di reazione il tempo fuori pista scende da 20% a 10%.
 - La sensazione di guida resta da giudicare dall'utente.
+
+### Fase 2
+- 12 auto IA completano sempre 5 giri a ogni difficoltà, senza riposizionamenti.
+- Il simulatore ha rivelato gare decise dalla griglia. Corretti uso del boost, profilo di velocità e scelta delle corsie; il problema è ridotto, non risolto.

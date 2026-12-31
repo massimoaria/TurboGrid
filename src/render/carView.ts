@@ -1,4 +1,5 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Livery } from '../data/drivers';
 import type { CarState } from '../sim/car';
 
 /** Largest visual angle of the front wheels (rad). */
@@ -14,6 +15,24 @@ function wheel(length: number, width: number): Graphics {
     .fill({ color: 0xffffff, alpha: 0.16 });
 }
 
+function createMarker(code: string, color: number): Container {
+  const marker = new Container();
+  const label = new Text({
+    text: code,
+    style: { fontFamily: 'Helvetica Neue, Arial, sans-serif', fontSize: 14, fontWeight: '800', fill: 0xffffff },
+    resolution: 3,
+  });
+  label.anchor.set(0.5);
+  const plate = new Graphics()
+    .roundRect(-14, -9, 28, 18, 5)
+    .fill(color)
+    .stroke({ color: 0xffffff, width: 1.5 })
+    .poly([-5, 10, 5, 10, 0, 16])
+    .fill(0xffffff);
+  marker.addChild(plate, label);
+  return marker;
+}
+
 /** Single-seater seen from above, 40 × 18 u, nose towards +x. */
 export class CarView {
   readonly view = new Container();
@@ -23,10 +42,23 @@ export class CarView {
   private readonly brakeLight: Graphics;
   private readonly flame: Graphics;
 
-  constructor(color: number, accent: number) {
+  private readonly marker: Container | null = null;
+
+  /** `isPlayer` marks a human's car: outline and tag, so it stands out in the pack. */
+  constructor({ color, accent, code }: Livery, isPlayer: boolean) {
     this.shadow = new Graphics()
       .roundRect(-19, -8.5, 38, 17, 5)
       .fill({ color: 0x000000, alpha: 0.3 });
+
+    if (isPlayer) {
+      this.body.addChild(
+        new Graphics()
+          .roundRect(-23, -12, 46, 24, 8)
+          .fill({ color: 0xffffff, alpha: 0.22 })
+          .stroke({ color: 0xffffff, width: 2, alpha: 0.95 }),
+      );
+      this.marker = createMarker(code, color);
+    }
 
     this.flame = new Graphics()
       .poly([-20, -3.4, -40, 0, -20, 3.4])
@@ -71,6 +103,7 @@ export class CarView {
     this.brakeLight = new Graphics().roundRect(-21, -3, 2.4, 6, 1).fill(0xff2020);
     this.body.addChild(shell, this.brakeLight);
     this.view.addChild(this.shadow, this.body);
+    if (this.marker) this.view.addChild(this.marker);
   }
 
   update(car: CarState, x: number, y: number, heading: number): void {
@@ -80,6 +113,9 @@ export class CarView {
     this.shadow.position.set(x + 3, y + 4);
     this.shadow.rotation = heading;
     for (const w of this.frontWheels) w.rotation = car.steer * WHEEL_ANGLE;
+    this.marker?.position.set(x, y - 32);
+    // Blinks while it cannot be hit, after being put back on track.
+    this.body.alpha = car.immunity > 0 ? 0.55 + 0.35 * Math.sin(car.immunity * 25) : 1;
     this.brakeLight.visible = car.braking;
     this.flame.visible = car.boostLeft > 0;
     // Flicker derived from the simulation, so it needs no clock.

@@ -13,6 +13,8 @@ const COLORS = {
   curbA: 0xd8322a,
   curbB: 0xf6f3ec,
   shadow: 0x3a2412,
+  wall: 0xefece4,
+  wallAlt: 0x3d6fb0,
   rock: 0xa8734a,
   rockLight: 0xc58e62,
   cactus: 0x4f8a4a,
@@ -20,9 +22,9 @@ const COLORS = {
 };
 /** Samples per curb block. */
 const CURB_BLOCK = 2;
-
-/** Kept free of scenery: the controls are explained there. */
-export const HELP_AREA = { x: WORLD_WIDTH / 2, y: 660, halfWidth: 400, halfHeight: 110 };
+/** Samples per wall block. */
+const WALL_BLOCK = 5;
+const WALL_THICKNESS = 6;
 
 type Side = 1 | -1;
 
@@ -75,6 +77,28 @@ function drawCurbs(g: Graphics, track: Track): void {
   }
 }
 
+function drawWalls(g: Graphics, track: Track): void {
+  const n = track.samples.length;
+  const sides: [Side, (s: TrackSample) => number][] = [
+    [-1, (s) => s.wallLeft],
+    [1, (s) => s.wallRight],
+  ];
+  for (const [side, wall] of sides) {
+    g.poly(band(track, (s) => side * wall(s) + 3, (s) => side * (wall(s) + WALL_THICKNESS) + 3)).fill({
+      color: COLORS.shadow,
+      alpha: 0.35,
+    });
+    g.poly(band(track, (s) => side * wall(s), (s) => side * (wall(s) + WALL_THICKNESS))).fill(COLORS.wall);
+    for (let i = 0; i < n; i += WALL_BLOCK * 2) {
+      const block = Array.from({ length: WALL_BLOCK + 1 }, (_, k) => track.samples[(i + k) % n] as TrackSample);
+      g.poly([
+        ...block.flatMap((s) => edge(s, side * wall(s))),
+        ...block.reverse().flatMap((s) => edge(s, side * (wall(s) + WALL_THICKNESS))),
+      ]).fill(COLORS.wallAlt);
+    }
+  }
+}
+
 function drawStartLine(g: Graphics, track: Track): void {
   const s = track.samples[0] as TrackSample;
   const cell = 7;
@@ -97,9 +121,8 @@ function drawScenery(g: Graphics, track: Track, rng: () => number): void {
     const x = 20 + rng() * (WORLD_WIDTH - 40);
     const y = HUD_HEIGHT + 20 + rng() * (WORLD_HEIGHT - HUD_HEIGHT - 40);
     const near = locate(track, x, y);
-    if (Math.abs(near.lateral) < 105) continue;
-    const inHelpArea = Math.abs(x - HELP_AREA.x) < HELP_AREA.halfWidth && Math.abs(y - HELP_AREA.y) < HELP_AREA.halfHeight;
-    if (inHelpArea) continue;
+    const wall = near.lateral > 0 ? near.sample.wallRight : near.sample.wallLeft;
+    if (Math.abs(near.lateral) < wall + 30) continue;
     placed++;
     const r = 6 + rng() * 9;
     if (rng() > 0.45) {
@@ -120,10 +143,11 @@ export function createTrackView(track: Track): Container {
   const g = new Graphics();
   drawGround(g, rng);
   drawScenery(g, track, rng);
-  g.poly(band(track, (s) => -s.halfWidth - 16, (s) => s.halfWidth + 16)).fill({
+  g.poly(band(track, (s) => -s.wallLeft, (s) => s.wallRight)).fill({
     color: COLORS.groundDark,
     alpha: 0.6,
   });
+  drawWalls(g, track);
   drawCurbs(g, track);
   g.poly(band(track, (s) => -s.halfWidth, (s) => s.halfWidth)).fill(COLORS.asphalt);
   for (const [width, alpha] of [
