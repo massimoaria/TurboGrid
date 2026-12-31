@@ -30,5 +30,6 @@
   },
   "main": "desktop/main.js",
   "description": "Arcade racing seen from above, for 1 to 4 players",
-  "author": "Massimo Aria"
+  "author": "Massimo Aria",
+  "license": "MIT"
 }

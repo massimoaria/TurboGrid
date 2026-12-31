@@ -118,3 +118,7 @@ Li compila GitHub (`.github/workflows/package.yml`) per macOS con Apple silicon 
 ## Note
 
 Nomi, auto, piloti e circuiti sono di fantasia. Grafica e suoni sono generati dal codice.
+
+## Licenza
+
+[MIT](LICENSE)
