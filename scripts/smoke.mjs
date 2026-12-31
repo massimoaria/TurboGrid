@@ -51,8 +51,7 @@ async function launch(name, port) {
   };
   for (let i = 0; i < 60 && !(await run('document.querySelector("canvas") !== null')); i++) await wait(500);
   await wait(2000);
-  const shrink = () => send('Emulation.setDeviceMetricsOverride', { width: 320, height: 180, deviceScaleFactor: 1, mobile: false });
-  return { run, key, errors, shrink, screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data.length, quit: () => (child.kill(), ended) };
+  return { run, key, errors, screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data.length, quit: () => (child.kill(), ended) };
 }
 
 function check(what, ok) {
@@ -68,9 +67,11 @@ try {
   await one.key('KeyD', 'd');
   check('settings are saved', String(await one.run('localStorage["turboGrid.settings"]')).includes('"track"'));
 
-  // Without a graphics card, two full windows leave no time for the network.
-  await Promise.all([one.shrink(), two.shrink()]);
-  await wait(2000);
+  // Without a graphics card two games draw less than a frame a second and lose each other.
+  // The connections are tried from a still page of the same app.
+  for (const app of [one, two]) await app.run('void (location.href = "icon.png")');
+  await wait(3000);
+  for (const app of [one, two]) check('the still page is open', await app.run('location.pathname === "/icon.png" && !document.querySelector("canvas") && !!window.turboGridLan'));
   const listen = 'window.seen = []; turboGridLan.listen((e) => seen.push(e));';
   const heard = async (app, type) => {
     const start = Date.now();
@@ -85,8 +86,6 @@ try {
     console.log(`     no "${type}", only ${await app.run('JSON.stringify(seen.map((e) => e.type))')}`);
     return null;
   };
-  const pace = 'new Promise((done) => { let n = 0; const f = () => (n++, requestAnimationFrame(f)); f(); setTimeout(() => done(n / 2), 2000); })';
-  console.log(`     frames a second: ${await Promise.all([one.run(pace), two.run(pace)])}`);
   await one.run(`${listen} turboGridLan.host({ name: turboGridLan.computerName, build: 'x', players: 0 })`);
   await two.run(`${listen} turboGridLan.search()`);
   check('a game is found', (await heard(two, 'found'))?.info.build === 'x');

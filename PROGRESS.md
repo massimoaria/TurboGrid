@@ -87,7 +87,8 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Fase 8, rete locale:** `ai/raceSetup.ts` prepara la gara da dati semplici, uguali su ogni computer. `net/host.ts` calcola e invia 60 istantanee al secondo (UDP, circa 1,2 KB) più eventi e risultato finale (TCP); `net/replica.ts` porta ogni istantanea al presente con velocità e rotazione delle auto, senza mostrare nulla in ritardo. `desktop/lan.js` gestisce le connessioni, porta 47810 TCP e UDP. Chi cerca una partita fa una domanda e chi ospita risponde: così solo chi ospita ha bisogno del permesso del firewall.
 - `race.here`: i giocatori seduti a questo computer. Suoni, messaggi e pannelli sono per loro; `race.players` resta l'elenco di tutti gli umani.
 - **Misure con due copie su questo Mac:** ritardo dei comandi circa 8 ms per chi ospita, circa 30 ms per l'ospite. Non serve anticipare l'auto dell'ospite.
-- `scripts/smoke.mjs` avvia due copie dell'app impacchettata e le collega: GitHub lo esegue su Mac e Windows a ogni compilazione.
+- `scripts/smoke.mjs` avvia due copie dell'app impacchettata e le collega: GitHub lo esegue su Mac e Windows a ogni compilazione. I computer Windows di GitHub non hanno scheda grafica (0,5 fotogrammi al secondo con due copie): la rete si prova da una pagina ferma, quindi **gioco e rete insieme su Windows** li verifica solo l'utente.
+- Versioni: `npm version patch` e `git push --follow-tags`; se le prove passano, gli installer escono da soli nella pagina Releases. Repository pubblico, licenza MIT.
 - Prove con il server di sviluppo: `TURBOGRID_URL=http://localhost:5173/ npx electron . --user-data-dir=/tmp/a` (solo app non impacchettata).
 
 ## Problemi aperti
