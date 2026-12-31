@@ -1,0 +1,149 @@
+import { Container, Graphics } from 'pixi.js';
+import { createRng } from '../core/rng';
+import { CURB_WIDTH, HUD_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { locate, type Track, type TrackSample } from '../sim/track';
+
+const COLORS = {
+  ground: 0xd9a566,
+  groundDark: 0xc48f52,
+  groundLight: 0xe8bb80,
+  asphalt: 0x45464d,
+  racingLine: 0x2c2d33,
+  edge: 0xf4f1ea,
+  curbA: 0xd8322a,
+  curbB: 0xf6f3ec,
+  shadow: 0x3a2412,
+  rock: 0xa8734a,
+  rockLight: 0xc58e62,
+  cactus: 0x4f8a4a,
+  cactusLight: 0x74ad63,
+};
+/** Samples per curb block. */
+const CURB_BLOCK = 2;
+
+/** Kept free of scenery: the controls are explained there. */
+export const HELP_AREA = { x: WORLD_WIDTH / 2, y: 642, halfWidth: 290, halfHeight: 75 };
+
+type Side = 1 | -1;
+
+function edge(s: TrackSample, offset: number): [number, number] {
+  return [s.x - s.ty * offset, s.y + s.tx * offset];
+}
+
+/** Closed band following the track between two lateral offsets. */
+function band(track: Track, from: (s: TrackSample) => number, to: (s: TrackSample) => number): number[] {
+  const first = track.samples[0] as TrackSample;
+  const ring = [...track.samples, first];
+  return [
+    ...ring.flatMap((s) => edge(s, from(s))),
+    ...ring.reverse().flatMap((s) => edge(s, to(s))),
+  ];
+}
+
+function drawGround(g: Graphics, rng: () => number): void {
+  g.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(COLORS.ground);
+  for (let i = 0; i < 90; i++) {
+    g.ellipse(rng() * WORLD_WIDTH, rng() * WORLD_HEIGHT, 40 + rng() * 130, 12 + rng() * 30).fill({
+      color: rng() > 0.5 ? COLORS.groundDark : COLORS.groundLight,
+      alpha: 0.18,
+    });
+  }
+  for (let i = 0; i < 1400; i++) {
+    g.circle(rng() * WORLD_WIDTH, rng() * WORLD_HEIGHT, 0.8 + rng() * 1.4).fill({
+      color: COLORS.groundDark,
+      alpha: 0.55,
+    });
+  }
+}
+
+function drawCurbs(g: Graphics, track: Track): void {
+  const n = track.samples.length;
+  for (let i = 0; i < n; i++) {
+    const a = track.samples[i] as TrackSample;
+    const b = track.samples[(i + 1) % n] as TrackSample;
+    if (!a.curb) continue;
+    const color = Math.floor(i / CURB_BLOCK) % 2 === 0 ? COLORS.curbA : COLORS.curbB;
+    for (const side of [1, -1] as Side[]) {
+      const [inA, inB] = [a.halfWidth - 1, b.halfWidth - 1];
+      g.poly([
+        ...edge(a, side * inA),
+        ...edge(b, side * inB),
+        ...edge(b, side * (inB + CURB_WIDTH + 1)),
+        ...edge(a, side * (inA + CURB_WIDTH + 1)),
+      ]).fill(color);
+    }
+  }
+}
+
+function drawStartLine(g: Graphics, track: Track): void {
+  const s = track.samples[0] as TrackSample;
+  const cell = 7;
+  const rows = Math.floor((s.halfWidth * 2) / cell);
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < 3; col++) {
+      const lat = -s.halfWidth + ((row + 0.5) * s.halfWidth * 2) / rows;
+      const along = (col - 1) * cell;
+      const [x, y] = edge(s, lat);
+      g.rect(x + s.tx * along - cell / 2, y + s.ty * along - cell / 2, cell, cell).fill(
+        (row + col) % 2 === 0 ? 0xffffff : 0x17181c,
+      );
+    }
+  }
+}
+
+function drawScenery(g: Graphics, track: Track, rng: () => number): void {
+  let placed = 0;
+  for (let tries = 0; tries < 900 && placed < 46; tries++) {
+    const x = 20 + rng() * (WORLD_WIDTH - 40);
+    const y = HUD_HEIGHT + 20 + rng() * (WORLD_HEIGHT - HUD_HEIGHT - 40);
+    const near = locate(track, x, y);
+    if (Math.abs(near.lateral) < 105) continue;
+    const inHelpArea = Math.abs(x - HELP_AREA.x) < HELP_AREA.halfWidth && Math.abs(y - HELP_AREA.y) < HELP_AREA.halfHeight;
+    if (inHelpArea) continue;
+    placed++;
+    const r = 6 + rng() * 9;
+    if (rng() > 0.45) {
+      g.ellipse(x + r * 0.5, y + r * 0.6, r * 1.15, r * 0.85).fill({ color: COLORS.shadow, alpha: 0.3 });
+      g.ellipse(x, y, r * 1.1, r * 0.85).fill(COLORS.rock);
+      g.ellipse(x - r * 0.25, y - r * 0.22, r * 0.6, r * 0.4).fill(COLORS.rockLight);
+    } else {
+      g.circle(x + r * 0.5, y + r * 0.6, r).fill({ color: COLORS.shadow, alpha: 0.3 });
+      g.star(x, y, 9, r, r * 0.72).fill(COLORS.cactus);
+      g.star(x, y, 9, r * 0.6, r * 0.4).fill(COLORS.cactusLight);
+    }
+  }
+}
+
+/** Static background: drawn once and kept as a texture. */
+export function createTrackView(track: Track): Container {
+  const rng = createRng(1);
+  const g = new Graphics();
+  drawGround(g, rng);
+  drawScenery(g, track, rng);
+  g.poly(band(track, (s) => -s.halfWidth - 16, (s) => s.halfWidth + 16)).fill({
+    color: COLORS.groundDark,
+    alpha: 0.6,
+  });
+  drawCurbs(g, track);
+  g.poly(band(track, (s) => -s.halfWidth, (s) => s.halfWidth)).fill(COLORS.asphalt);
+  for (const [width, alpha] of [
+    [30, 0.18],
+    [16, 0.22],
+  ] as const) {
+    g.poly(band(track, () => -width, () => width)).fill({ color: COLORS.racingLine, alpha });
+  }
+  for (const side of [1, -1] as Side[]) {
+    g.poly(
+      band(track, (s) => side * (s.halfWidth - 4), (s) => side * (s.halfWidth - 1)),
+    ).fill(COLORS.edge);
+  }
+  drawStartLine(g, track);
+
+  const view = new Container();
+  // Clip what is drawn across the edges, or it would show in the letterbox bars.
+  const clip = new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(0xffffff);
+  g.mask = clip;
+  view.addChild(g, clip);
+  view.cacheAsTexture({ resolution: Math.min(2, window.devicePixelRatio || 1), antialias: true });
+  return view;
+}
