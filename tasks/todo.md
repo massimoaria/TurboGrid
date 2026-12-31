@@ -65,7 +65,7 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 | Fase | Ordine dei lavori | Rischio principale |
 |---|---|---|
 | 2. Gara | muri → urti fra auto → checkpoint, giri, classifica → traiettoria e profilo di velocità → IA con sorpassi → riposizionamento → `npm run sim` di base | Ingorghi di 10 auto alla prima curva |
-| 3. Due giocatori | gamepad → secondo giocatore → semaforo → HUD → risultati → pausa | Tasti simultanei non letti dalla tastiera |
+| 3. Due giocatori | assegnazione dei controller (lettura e pausa già fatte in fase 1) → secondo giocatore → semaforo → HUD → risultati → pausa | Tasti simultanei non letti dalla tastiera |
 | 4. Contenuti | validatore piste → 8 piste (ponte per ultimo) → 6 auto → difficoltà e aiuti → menu | Far stare piste larghe 110-130 u nello schermo; livelli del ponte |
 | 5. Campionato | punti e spareggi → salvataggi con versione → officina → spesa dell'IA → premiazione | Miglioramenti che rendono impossibile la rimonta |
 | 6. Aspetto e suono | temi → luci → particelle → audio → animazioni | 60 fps con grafica integrata |

@@ -3,9 +3,10 @@ import { FixedStepper } from './core/loop';
 import { SUN_OVAL } from './data/tracks/sunOval';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
 import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
+import { combine, GamepadInput } from './input/gamepad';
 import { Keyboard, SINGLE_PLAYER_KEYS } from './input/keyboard';
 import { CarView } from './render/carView';
-import { createHelp, Hud } from './render/hud';
+import { createHelp, createPauseOverlay, Hud } from './render/hud';
 import { SkidMarks } from './render/skidMarks';
 import { createTrackView } from './render/trackView';
 import { wrapAngle } from './sim/math';
@@ -34,7 +35,8 @@ async function start(): Promise<void> {
   const carView = new CarView(0xe5252a, 0xf7f7f7);
   const hud = new Hud(() => tuning.boostCharges);
   const help = createHelp();
-  scene.addChild(createTrackView(track), help, skids.view, carView.view, hud.view);
+  const pauseOverlay = createPauseOverlay();
+  scene.addChild(createTrackView(track), help, skids.view, carView.view, hud.view, pauseOverlay);
   app.stage.addChild(scene);
 
   // The whole world is always visible: scale to fit, keeping 16:9.
@@ -54,9 +56,17 @@ async function start(): Promise<void> {
   };
   let previous = pose();
 
+  const setPaused = (paused: boolean): void => {
+    pauseOverlay.visible = paused;
+  };
+  const gamepad = new GamepadInput(
+    () => navigator.getGamepads(),
+    () => setPaused(true),
+  );
+
   const stepper = new FixedStepper(SIM_DT, () => {
     previous = pose();
-    const command = keyboard.command(SINGLE_PLAYER_KEYS);
+    const command = combine(keyboard.command(SINGLE_PLAYER_KEYS), gamepad.command);
     if (command.throttle > 0) help.visible = false;
     for (const event of world.step([command])) {
       // Free practice: every lap starts with full boost. Races will not do this.
@@ -66,14 +76,23 @@ async function start(): Promise<void> {
 
   document.addEventListener('visibilitychange', () => keyboard.releaseAll());
 
-  keyboard.onPress('KeyR', () => {
+  const restart = (): void => {
     keyboard.releaseAll();
     world = new World(track, tuning, 1);
     previous = pose();
     skids.lift();
-  });
+    setPaused(false);
+  };
+  const togglePause = (): void => setPaused(!pauseOverlay.visible);
+  keyboard.onPress('KeyR', restart);
+  keyboard.onPress('Escape', togglePause);
+  gamepad.onPress('top', restart);
+  gamepad.onPress('start', togglePause);
 
   app.ticker.add((ticker) => {
+    gamepad.poll();
+    hud.update(player(), gamepad.name);
+    if (pauseOverlay.visible) return;
     const alpha = stepper.advance(ticker.elapsedMS / 1000);
     const { car } = player();
     carView.update(
@@ -83,7 +102,6 @@ async function start(): Promise<void> {
       previous.heading + wrapAngle(car.heading - previous.heading) * alpha,
     );
     skids.update([car]);
-    hud.update(player());
   });
 
   if (import.meta.env.DEV) {

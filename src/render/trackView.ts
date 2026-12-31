@@ -22,7 +22,7 @@ const COLORS = {
 const CURB_BLOCK = 2;
 
 /** Kept free of scenery: the controls are explained there. */
-export const HELP_AREA = { x: WORLD_WIDTH / 2, y: 642, halfWidth: 290, halfHeight: 75 };
+export const HELP_AREA = { x: WORLD_WIDTH / 2, y: 660, halfWidth: 400, halfHeight: 110 };
 
 type Side = 1 | -1;
 

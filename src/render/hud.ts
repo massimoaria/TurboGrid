@@ -1,5 +1,5 @@
 import { BitmapText, Container, Graphics, Text } from 'pixi.js';
-import { HUD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { HUD_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import { t } from '../i18n';
 import type { Entrant } from '../sim/world';
 import { HELP_AREA } from './trackView';
@@ -24,6 +24,8 @@ export class Hud {
   private readonly speed: BitmapText;
   private readonly boost = new Graphics();
   private boostKey = '';
+  private readonly controller: Text;
+  private readonly controllerLabel: Text;
 
   constructor(private readonly boostTotal: () => number) {
     this.view.addChild(new Graphics().rect(0, 0, WORLD_WIDTH, HUD_HEIGHT).fill(0x15161b));
@@ -31,13 +33,24 @@ export class Hud {
     this.time = this.field(t('time'), 190, 0xffffff);
     this.last = this.field(t('last'), 430, 0xffffff);
     this.best = this.field(t('best'), 670, 0xffd84d);
+    this.controllerLabel = this.label(t('controller'), 1010);
+    this.controller = new Text({
+      text: '',
+      style: { fontFamily: FONT, fontSize: 19, fontWeight: '600', fill: 0xffffff },
+      resolution: 2,
+    });
+    this.controller.position.set(1010, 31);
+    this.view.addChild(this.controller);
     this.speed = this.field(t('speed'), 1440, 0xffffff);
     this.label(t('boost'), 1650);
     this.boost.position.set(1650, 30);
     this.view.addChild(this.boost);
   }
 
-  update({ car, lap }: Entrant): void {
+  update({ car, lap }: Entrant, controller: string | null): void {
+    this.controllerLabel.visible = controller !== null;
+    // Setting the same text again is free; a new one redraws the texture.
+    this.controller.text = (controller ?? '').slice(0, 36);
     this.lap.text = String(Math.max(lap.completed, 0) + 1);
     this.time.text = formatTime(lap.time);
     this.last.text = formatTime(lap.last);
@@ -58,14 +71,14 @@ export class Hud {
     }
   }
 
-  private label(text: string, x: number): void {
+  private label(text: string, x: number): Text {
     const label = new Text({
       text,
       style: { fontFamily: FONT, fontSize: 13, fontWeight: '700', fill: 0x9a9eab, letterSpacing: 1.5 },
       resolution: 2,
     });
     label.position.set(x, 9);
-    this.view.addChild(label);
+    return this.view.addChild(label);
   }
 
   private field(text: string, x: number, color: number): BitmapText {
@@ -80,17 +93,35 @@ export class Hud {
   }
 }
 
+function centredText(text: string, y: number, fontSize: number, color: number): Text {
+  const line = new Text({
+    text,
+    style: { fontFamily: FONT, fontSize, fontWeight: '600', fill: color },
+    resolution: 2,
+  });
+  line.anchor.set(0.5);
+  line.position.set(WORLD_WIDTH / 2, y);
+  return line;
+}
+
 export function createHelp(): Container {
   const help = new Container();
-  [t('helpDrive'), t('helpBoost')].forEach((text, i) => {
-    const line = new Text({
-      text,
-      style: { fontFamily: FONT, fontSize: 26, fontWeight: '600', fill: 0x4a2f18 },
-      resolution: 2,
-    });
-    line.anchor.set(0.5);
-    line.position.set(HELP_AREA.x, HELP_AREA.y + (i - 0.5) * 44);
-    help.addChild(line);
+  const lines = [t('helpDrive'), t('helpBoost'), t('helpPadDrive'), t('helpPadBoost')];
+  // The gap separates keyboard from controller.
+  const offsets = [-80, -40, 28, 68];
+  lines.forEach((text, i) => {
+    help.addChild(centredText(text, HELP_AREA.y + (offsets[i] ?? 0), 25, 0x4a2f18));
   });
   return help;
+}
+
+export function createPauseOverlay(): Container {
+  const overlay = new Container();
+  overlay.addChild(
+    new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill({ color: 0x0d0e12, alpha: 0.55 }),
+    centredText(t('paused'), WORLD_HEIGHT / 2 - 20, 90, 0xffffff),
+    centredText(t('pausedHint'), WORLD_HEIGHT / 2 + 56, 28, 0xffffff),
+  );
+  overlay.visible = false;
+  return overlay;
 }
