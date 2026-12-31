@@ -17,6 +17,8 @@ mac:
       arch: [arm64]
   # Ad hoc: enough to run on Apple silicon, not enough to avoid the warning at the first start.
   identity: '-'
+  extendInfo:
+    NSLocalNetworkUsageDescription: Serve per giocare con altri computer della stessa rete.
   hardenedRuntime: false
 win:
   target:

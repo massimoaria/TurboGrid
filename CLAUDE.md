@@ -45,8 +45,10 @@ src/
   input/     tastiera e gamepad
   audio/     motore, effetti, mixer
   storage/   salvataggi
+  net/       gioco in rete locale: messaggi, chi ospita, ospiti
   i18n/      testi (italiano predefinito, inglese)
-scripts/     simulatore da riga di comando
+desktop/     app Electron per Mac e Windows, connessioni di rete
+scripts/     simulatore da riga di comando, prova dell'app
 tests/
 ```
 
@@ -229,6 +231,12 @@ Ogni giocatore può scrivere il proprio nome (massimo 10 caratteri), da tastiera
 - Molte tastiere non leggono tanti tasti insieme: suggerisci un gamepad nella schermata per più giocatori.
 - Fino a 4 giocatori: ognuno sceglie il proprio dispositivo, cioè uno dei due set di tasti o un gamepad. Al massimo 2 giocano da tastiera; il terzo e il quarto usano un gamepad.
 
+### Rete locale (solo app desktop)
+
+- Da 2 a 4 persone in tutto, anche più di una per computer. Chi ospita calcola la gara e decide pista, difficoltà, giri, meteo; gli ospiti inviano i comandi e mostrano una copia.
+- La pausa vale per tutti. L'auto di chi si scollega passa al PC. Se chi ospita chiude, la partita finisce.
+- Giocano insieme solo copie identiche (versione e commit). Ogni dato ricevuto va controllato prima dell'uso.
+
 ### Direzione artistica
 
 - Aspetto di un diorama moderno: colori saturi, luci e ombre morbide, forme pulite. **Non** pixel art.
@@ -299,4 +307,4 @@ La fase 1 è la più importante: non passare oltre finché la guida non convince
 
 ### Fuori ambito per ora
 
-Multiplayer online, dispositivi mobili, editor di piste, pit stop, usura gomme, danni permanenti, meteo che cambia durante la gara, replay.
+Multiplayer via internet, dispositivi mobili, editor di piste, pit stop, usura gomme, danni permanenti, meteo che cambia durante la gara, replay.

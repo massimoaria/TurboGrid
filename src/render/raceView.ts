@@ -1,6 +1,6 @@
 import { Container, type Renderer } from 'pixi.js';
 import type { FieldEntry } from '../ai/field';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import type { Race, RaceEvent } from '../sim/race';
 import type { Settings } from '../storage/settings';
 import { Hud } from './hud';
@@ -12,6 +12,18 @@ const GO_MESSAGE_TIME = 0.9;
 const FINISH_MESSAGE_TIME = 2.5;
 const RECORD_MESSAGE_TIME = 1.8;
 
+const NOTICE_TIME = 5;
+
+/** What is written depends on who decides: the players here, or those at another computer. */
+export type RaceRole = 'alone' | 'championship' | 'host' | 'guest';
+
+const WORDS: Record<RaceRole, { restart: TextKey | null; leave: TextKey; wait: TextKey; results: TextKey }> = {
+  alone: { restart: null, leave: 'pauseSetup', wait: 'waitHint', results: 'resultsHint' },
+  championship: { restart: 'pauseRestartNo', leave: 'pauseLeaveRace', wait: 'waitHint', results: 'resultsHintChampionship' },
+  host: { restart: null, leave: 'pauseGarage', wait: 'waitHint', results: 'resultsHint' },
+  guest: { restart: 'pauseRestartGuest', leave: 'pauseLeaveRoom', wait: 'waitHintGuest', results: 'resultsHintGuest' },
+};
+
 /** Everything drawn for one race, above the static track: the cars, then what has to be read. */
 export class RaceView {
   readonly view = new Container();
@@ -22,6 +34,9 @@ export class RaceView {
   private readonly lights = new StartLights();
   private results: Container | null = null;
   private readonly recordAt = new Map<number, number>();
+  /** Computer that asked for the pause, if it is another one. */
+  pausedBy = '';
+  private notice = { text: '', left: 0 };
 
   constructor(
     private readonly race: Race,
@@ -31,8 +46,9 @@ export class RaceView {
     track: TrackView,
     /** Points by place, in a championship. */
     private readonly points: ((place: number) => number) | null,
+    private readonly role: RaceRole,
   ) {
-    this.menu = new PauseMenu(points !== null);
+    this.menu = new PauseMenu(WORDS[role].restart, WORDS[role].leave);
     this.scene = new RaceScene(race, field, renderer, track, settings.fullDetail);
     this.hud = new Hud(race, field);
     this.view.addChild(this.scene.view, this.hud.view, this.lights.view, this.menu.view, this.banner.view);
@@ -62,11 +78,14 @@ export class RaceView {
     this.lights.view.visible = race.phase === 'countdown' && !paused;
     this.lights.show(race.lights);
     const lost = lostPlayer !== null;
-    const hint = paused ? (lost ? t('padLostHint') : '') : race.waiting !== null ? t('waitHint') : '';
+    this.notice.left -= seconds;
+    const news = this.notice.left > 0 ? this.notice.text : '';
+    const by = this.pausedBy ? `${t('pausedBy')} ${this.pausedBy}` : '';
+    const hint = paused ? (lost ? t('padLostHint') : by) : race.waiting !== null ? t(WORDS[this.role].wait) : news;
     this.banner.show(paused ? (lost ? `P${lostPlayer}: ${t('padLost')}` : t('paused')) : this.message(), hint);
-    if (race.players.length > 1) for (const i of race.players) this.scene.cars[i]?.notify(this.playerMessage(i));
+    if (race.here.length > 1) for (const i of race.here) this.scene.cars[i]?.notify(this.playerMessage(i));
     if (race.phase === 'over' && !this.results) {
-      this.results = this.view.addChild(createResults(race, this.field, this.points));
+      this.results = this.view.addChild(createResults(race, this.field, this.points, WORDS[this.role].results));
     }
   }
 
@@ -79,9 +98,14 @@ export class RaceView {
   private message(): string {
     const { race } = this;
     if (race.phase !== 'racing') return '';
-    const [player] = race.players;
-    const own = race.players.length === 1 && player !== undefined ? this.playerMessage(player) : '';
+    const [player] = race.here;
+    const own = race.here.length === 1 && player !== undefined ? this.playerMessage(player) : '';
     return own || (race.time < GO_MESSAGE_TIME ? t('go') : '');
+  }
+
+  /** A line of text for a few seconds. */
+  tell(text: string): void {
+    this.notice = { text, left: NOTICE_TIME };
   }
 
   /** Shows that a player has just set the best lap ever on this track. */

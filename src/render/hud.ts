@@ -28,11 +28,11 @@ export class Hud {
     private readonly entries: readonly FieldEntry[],
   ) {
     this.view.addChild(new Graphics().rect(0, 0, WORLD_WIDTH, HUD_HEIGHT).fill(0x15161b));
-    const { players } = race;
-    this.panels = players.map((index, slot) =>
-      players.length === 1
+    const { here } = race;
+    this.panels = here.map((index, slot) =>
+      here.length === 1
         ? createSoloPanel(race, index)
-        : createSharedPanel(race, index, slot, players.length, entries[index] as FieldEntry),
+        : createSharedPanel(race, index, slot, here.length, entries[index] as FieldEntry),
     );
     this.view.addChild(...this.panels.map((panel) => panel.view));
     this.chipWidth = (TOWER_END - TOWER_X) / entries.length;

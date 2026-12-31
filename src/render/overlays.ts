@@ -3,7 +3,7 @@ import type { FieldEntry } from '../ai/field';
 import type { EngineId } from '../data/engines';
 import { START } from '../data/race';
 import { WORLD_WIDTH } from '../data/world';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import type { Race } from '../sim/race';
 import type { Settings } from '../storage/settings';
 import { createText, formatTime } from './text';
@@ -23,14 +23,15 @@ export class PauseMenu {
   private readonly audio: Text;
   private readonly engine: Text;
 
-  constructor(championship: boolean) {
+  /** `fixed`: the race cannot be restarted from here. */
+  constructor(fixed: TextKey | null, leave: TextKey) {
     this.audio = centred('', 712, 21, 0xffd84d);
     this.engine = centred('', 746, 21, 0xffd84d);
     this.view.addChild(
       new Graphics().roundRect(CENTRE - 360, 545, 720, 232, 14).fill(PANEL),
       centred(t('pauseResume'), 580, 21),
-      centred(t(championship ? 'pauseRestartNo' : 'pauseRestart'), 614, 21, championship ? 0xb9bdc9 : undefined),
-      centred(t(championship ? 'pauseLeaveRace' : 'pauseSetup'), 648, 21),
+      centred(t(fixed ?? 'pauseRestart'), 614, 21, fixed ? 0xb9bdc9 : undefined),
+      centred(t(leave), 648, 21),
       this.audio,
       this.engine,
     );
@@ -99,7 +100,7 @@ export class Banner {
 }
 
 /** `points`, by place, only in a championship. */
-export function createResults(race: Race, field: readonly FieldEntry[], points: ((place: number) => number) | null): Container {
+export function createResults(race: Race, field: readonly FieldEntry[], points: ((place: number) => number) | null, hint: TextKey): Container {
   const view = new Container();
   const [left, top, width, row] = [CENTRE - 400, 405, 800, 31];
   view.addChild(
@@ -132,7 +133,7 @@ export function createResults(race: Race, field: readonly FieldEntry[], points: 
       createText(points ? `+${points(place)}` : gainedText(index - place), left + 700, y, 20, color),
     );
   });
-  view.addChild(centred(t(points ? 'resultsHintChampionship' : 'resultsHint'), top + 90 + row * field.length, 17, 0xb9bdc9));
+  view.addChild(centred(t(hint), top + 90 + row * field.length, 17, 0xb9bdc9));
   return view;
 }
 

@@ -118,13 +118,13 @@ export class GameAudio {
   }
 
   private updateCrowd(race: Race): void {
-    const places = race.players.map((p) => race.standings.indexOf(p));
+    const places = race.here.map((p) => race.standings.indexOf(p));
     if (race.phase === 'racing' && race.time > 4) {
-      const gained = places.some((place, i) => place < (this.lastPlaces[i] ?? place) && race.finishTimes[race.players[i] ?? -1] === null);
+      const gained = places.some((place, i) => place < (this.lastPlaces[i] ?? place) && race.finishTimes[race.here[i] ?? -1] === null);
       if (gained) this.crowd.cheer(places.some((place) => place === 0) ? 0.6 : 0.32);
     }
     this.lastPlaces = places;
-    const progress = Math.max(0, ...race.players.map((p) => race.world.entrants[p]?.lap.completed ?? 0)) / race.laps;
+    const progress = Math.max(0, ...race.here.map((p) => race.world.entrants[p]?.lap.completed ?? 0)) / race.laps;
     this.crowd.update(race.phase === 'racing' ? Math.min(1, 0.3 + 0.7 * progress) : 0.7);
   }
 
@@ -137,7 +137,7 @@ export class GameAudio {
     if (!('car' in event)) return;
     const car = race.world.entrants[event.car]?.car;
     if (!car) return;
-    const own = race.players.includes(event.car);
+    const own = race.here.includes(event.car);
     const pan = panOf(car.x);
     if (event.type === 'collision') this.hit(event, race, own, pan);
     if (event.type === 'boost') this.burst({ from: 500, to: 3800, length: 0.7, level: own ? 0.5 : 0.1, pan });
@@ -154,7 +154,7 @@ export class GameAudio {
     const now = this.context.currentTime;
     if (event.other !== null && pair === this.lastHit.pair && now - this.lastHit.time < 0.05) return;
     this.lastHit = { pair, time: now };
-    const withPlayer = own || (event.other !== null && race.players.includes(event.other));
+    const withPlayer = own || (event.other !== null && race.here.includes(event.other));
     const volume = withPlayer ? AUDIO.playerImpact : AUDIO.otherImpact * this.nearness(race, event.car);
     this.impacts.play({
       strength: impactStrength(event.impact),
@@ -174,7 +174,7 @@ export class GameAudio {
     const car = entrants[index]?.car;
     if (!car) return Infinity;
     return Math.min(
-      ...race.players.map((p) => {
+      ...race.here.map((p) => {
         const mine = entrants[p]?.car;
         return mine ? Math.hypot(mine.x - car.x, mine.y - car.y) : Infinity;
       }),
@@ -196,13 +196,13 @@ export class GameAudio {
       voice.tyres.update(squealAmount(car) * squeal, loose ? Math.min(1, speed(car) * 2) : 0, tyres, panOf(car.x));
     };
     // More players, softer engines: together they stay as loud as one.
-    const share = 1 / Math.sqrt(Math.max(1, race.players.length));
+    const share = 1 / Math.sqrt(Math.max(1, race.here.length));
     this.players.forEach((voice, i) => {
-      play(voice, entrants[race.players[i] ?? -1]?.car, AUDIO.playerEngine * share, share, 1 - 0.03 * i);
+      play(voice, entrants[race.here[i] ?? -1]?.car, AUDIO.playerEngine * share, share, 1 - 0.03 * i);
     });
     const nearest = entrants
       .map((entrant, i) => ({ entrant, i, distance: this.distanceToPlayers(race, i) }))
-      .filter(({ entrant, i }) => !entrant.out && !race.players.includes(i))
+      .filter(({ entrant, i }) => !entrant.out && !race.here.includes(i))
       .sort((a, b) => a.distance - b.distance);
     this.others.forEach((voice, i) => {
       const other = nearest[i];

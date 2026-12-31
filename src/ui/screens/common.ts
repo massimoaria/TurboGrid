@@ -16,6 +16,8 @@ export interface Screen {
   update?(): void;
   /** Takes the next key for itself, if it is waiting for one. */
   capture?(code: string): boolean;
+  /** A character typed on the keyboard; true if the screen has used it. */
+  type?(key: string): boolean;
 }
 
 /** Dark veil over the track, title and key hints. `veil` is how much the track behind is darkened. */
@@ -44,7 +46,6 @@ export interface MenuRow {
 /** Vertical list of choices, driven by keys or controller. */
 export class MenuList {
   readonly view = new Container();
-  selected = 0;
   private readonly entries: { frame: Graphics; label: Text; value: Text | null }[];
   private drawn = -1;
 
@@ -52,6 +53,7 @@ export class MenuList {
     private readonly rows: readonly MenuRow[],
     private readonly width: number,
     private readonly rowHeight = 74,
+    public selected = 0,
   ) {
     this.entries = rows.map((row, i) => {
       const y = i * (rowHeight + 12);
@@ -68,6 +70,10 @@ export class MenuList {
       return { frame, label, value };
     });
     this.update();
+  }
+
+  get count(): number {
+    return this.rows.length;
   }
 
   press(action: MenuAction): void {

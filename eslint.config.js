@@ -6,7 +6,8 @@ export default defineConfig(
   { ignores: ['dist', 'release', 'node_modules'] },
   js.configs.recommended,
   tseslint.configs.recommended,
-  { files: ['desktop/**/*.js'], languageOptions: { globals: { process: 'readonly', URL: 'readonly', Response: 'readonly' } } },
+  { files: ['desktop/**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { require: 'readonly', process: 'readonly' } }, rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  { files: ['desktop/**/*.js', 'scripts/*.mjs'], languageOptions: { globals: Object.fromEntries(['process', 'URL', 'Response', 'Buffer', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'console', 'fetch', 'WebSocket'].map((name) => [name, 'readonly'])) } },
   {
     // The simulation must run in Node: no graphics, no UI, no audio.
     files: ['src/{sim,ai,data}/**/*.ts'],

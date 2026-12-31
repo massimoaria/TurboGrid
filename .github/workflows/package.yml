@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macos-arm64, os: macos-latest, args: --mac --arm64, file: release/*.dmg }
-          - { name: windows-x64, os: windows-latest, args: --win --x64, file: release/*.exe }
+          - { name: macos-arm64, os: macos-latest, args: --mac --arm64, file: release/*.dmg, app: release/mac-arm64/Turbo Grid.app/Contents/MacOS/Turbo Grid }
+          - { name: windows-x64, os: windows-latest, args: --win --x64, file: release/*.exe, app: release/win-unpacked/Turbo Grid.exe }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -33,6 +33,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Start the app, twice, and let the two copies talk
+        shell: bash
+        run: node scripts/smoke.mjs "${{ matrix.app }}"
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v7
         with:
           name: TurboGrid-${{ matrix.name }}

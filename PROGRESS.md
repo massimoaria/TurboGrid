@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**Fase attuale:** 8 (Rete locale), piano in `tasks/todo.md` **da approvare**: non iniziare prima.
+**Fase attuale:** 8 (Rete locale). Gara singola in rete completata nel codice (8.1-8.5). **In attesa della prova dell'utente su due computer** (ha un Mac e un PC Windows). Poi il campionato in rete (8.6).
 Fasi da 1 a 7 approvate dall'utente il 31/12/2026.
 
 Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
@@ -84,8 +84,15 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Fase 7, tasti** (`data/keys.ts`, `ui/screens/keys.ts`): i tasti di guida si scelgono nelle opzioni; se un tasto è già usato i due si scambiano. I menu usano sempre quelli fissi, così nessuno resta bloccato.
 - **Fase 7, accessibilità:** l'opzione "Vibrazione e lampi" spegne anche i flash; parte spenta se il sistema chiede meno movimento.
 - **GitHub:** repository privato `TurboGrid`. Ogni push su `main` esegue lint, build e test.
+- **Fase 8, rete locale:** `ai/raceSetup.ts` prepara la gara da dati semplici, uguali su ogni computer. `net/host.ts` calcola e invia 60 istantanee al secondo (UDP, circa 1,2 KB) più eventi e risultato finale (TCP); `net/replica.ts` porta ogni istantanea al presente con velocità e rotazione delle auto, senza mostrare nulla in ritardo. `desktop/lan.js` gestisce le connessioni, porta 47810 TCP e UDP. Chi cerca una partita fa una domanda e chi ospita risponde: così solo chi ospita ha bisogno del permesso del firewall.
+- `race.here`: i giocatori seduti a questo computer. Suoni, messaggi e pannelli sono per loro; `race.players` resta l'elenco di tutti gli umani.
+- **Misure con due copie su questo Mac:** ritardo dei comandi circa 8 ms per chi ospita, circa 30 ms per l'ospite. Non serve anticipare l'auto dell'ospite.
+- `scripts/smoke.mjs` avvia due copie dell'app impacchettata e le collega: GitHub lo esegue su Mac e Windows a ogni compilazione.
+- Prove con il server di sviluppo: `TURBOGRID_URL=http://localhost:5173/ npx electron . --user-data-dir=/tmp/a` (solo app non impacchettata).
 
 ## Problemi aperti
+
+- **Rete vera non ancora provata:** due computer, Wi-Fi, permessi di Windows e macOS.
 
 - A Intermedio con più giocatori l'IA rincorre il primo degli umani: chi è più lento può trovarsi un gruppo più veloce. Da provare.
 - I record sul giro non distinguono il meteo: in pratica si battono solo sull'asciutto.

@@ -51,7 +51,7 @@ export class CarEffects {
       const other = event.other === null ? null : entrants[event.other]?.car;
       if (!car) return;
       const strength = clamp(event.impact / EFFECTS.fullImpact, 0.12, 1);
-      if (this.race.players.includes(event.car)) this.jolt = Math.max(this.jolt, 0.35 + 0.65 * strength);
+      if (this.race.here.includes(event.car)) this.jolt = Math.max(this.jolt, 0.35 + 0.65 * strength);
       const side = Math.sign(entrants[event.car]?.position.lateral ?? 1);
       const sample = entrants[event.car]?.position.sample;
       // Between the two cars, or on the side of the wall

@@ -11,6 +11,8 @@ import { centred } from '../../render/overlays';
 import { createText } from '../../render/text';
 import { createCar } from '../../sim/car';
 import type { PlayerSetup, Settings } from '../../storage/settings';
+import type { DifficultyId } from '../../data/difficulty';
+import type { RoomSeat } from '../../net/messages';
 import { COLOR, createPage, type Screen } from './common';
 import { keySetName } from './keys';
 
@@ -97,6 +99,7 @@ class Card {
       this.line(first, 700, 17, COLOR.accent);
       this.line(second, 724, 17, COLOR.accent);
     } else if (player.ready) this.line(t('lobbyReady'), 712, 30, COLOR.ready);
+    else if (confirmKey === '') this.line(t('choosing'), 712, 21, COLOR.muted);
     else this.line(`${confirmKey} ${t(player.row === 0 ? 'toWrite' : 'lobbyToStart')}`, 712, 21, COLOR.accent);
   }
 
@@ -117,20 +120,33 @@ class Card {
   }
 }
 
+/** The garage shared with other computers. */
+export interface SharedGarage {
+  /** Number of this computer: places follow the numbers. */
+  you: () => number;
+  others: () => readonly RoomSeat[];
+  nameOf: (owner: number) => string;
+  difficulty: () => DifficultyId;
+  /** What there is to know about the connection. */
+  note: () => string;
+}
+
 /** Players join with their device, then each chooses car, colour and driving aids. */
 export function createGarageScreen(
   lobby: Lobby,
   settings: Settings,
   padName: (index: number) => string,
   go: { start: () => void; back: () => void },
+  shared: SharedGarage | null = null,
 ): Screen {
   const { locked } = lobby;
-  const view = createPage(t(locked === null ? 'garage' : 'whoDrives'), t(locked === null ? 'garageHint' : 'whoDrivesHint'));
+  const view = createPage(t(locked === null ? 'garage' : 'whoDrives'), t(shared ? 'garageHintShared' : locked === null ? 'garageHint' : 'whoDrivesHint'));
   const total = (locked ?? MAX_PLAYERS) * (CARD.width + CARD.gap) - CARD.gap;
   const cards = Array.from({ length: locked ?? MAX_PLAYERS }, (_, i) => new Card(i, (WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap), locked !== null));
   const lights = centred(t('lobbyHintLights'), 935, 21, COLOR.muted);
   const warning = centred('', 970, 21, COLOR.muted);
-  view.addChild(...cards.map((c) => c.view), lights, warning);
+  const note = centred('', 1002, 22, COLOR.accent);
+  view.addChild(...cards.map((c) => c.view), lights, warning, note);
 
   const deviceName = (device: DeviceId): string => {
     if (device === 'wasd' || device === 'arrows') return `${t('keyboard')}: ${keySetName(settings.keys[device])}`;
@@ -148,17 +164,25 @@ export function createGarageScreen(
       if (result === 'leave') go.back();
     },
     update: () => {
-      const { steering, braking } = DIFFICULTIES[settings.difficulty].assist;
+      const { steering, braking } = DIFFICULTIES[shared?.difficulty() ?? settings.difficulty].assist;
       const offered = steering > 0 || braking > 0;
-      cards.forEach((card, slot) => {
-        const player = lobby.players[slot];
-        const setup = settings.players[slot];
+      const others = shared?.others() ?? [];
+      const before = others.filter(({ owner }) => owner < (shared?.you() ?? 0));
+      const after = others.slice(before.length);
+      const seated = others.length + lobby.players.length;
+      cards.forEach((card, place) => {
+        const slot = place - before.length;
+        const away = place < before.length ? before[place] : after[slot - lobby.players.length];
+        const player = away ? undefined : lobby.players[slot];
+        const setup = away ?? settings.players[player ? slot : place];
         if (!setup) return;
         const aids = offered ? t(setup.aids ? 'aidsOn' : 'aidsOff') : t('aidsNone');
-        card.update(player, setup, player ? deviceName(player.device) : '', player ? confirmKey(player.device) : '', slot === lobby.players.length, aids);
+        if (away) card.update({ device: 'pad0', ready: away.ready, row: -1, writing: false }, setup, shared?.nameOf(away.owner) ?? '', '', false, aids);
+        else card.update(player, setup, player ? deviceName(player.device) : '', player ? confirmKey(player.device) : '', place === seated, aids);
       });
-      const shared = lobby.players.filter((p) => isKeyboard(p.device)).length > 1;
-      warning.text = shared ? t('lobbyHintKeyboard') : '';
+      note.text = shared?.note() ?? '';
+      const sameKeyboard = lobby.players.filter((p) => isKeyboard(p.device)).length > 1;
+      warning.text = sameKeyboard ? t('lobbyHintKeyboard') : '';
     },
   };
 }

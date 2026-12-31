@@ -1,6 +1,6 @@
 # Turbo Grid
 
-Gioco arcade di corse con vista dall'alto: 12 monoposto, 8 piste, da 1 a 4 giocatori sullo stesso computer. Gara singola o campionato, cinque livelli di difficoltà, meteo a scelta.
+Gioco arcade di corse con vista dall'alto: 12 monoposto, 8 piste, da 1 a 4 giocatori sullo stesso computer. Oppure più computer sulla stessa rete locale. Gara singola o campionato, cinque livelli di difficoltà, meteo a scelta.
 
 Tutto è di fantasia: nomi, auto, piloti e circuiti. Grafica e suoni sono generati dal codice.
 
@@ -14,6 +14,16 @@ Tutto è di fantasia: nomi, auto, piloti e circuiti. Grafica e suoni sono genera
 | Pausa | Esc | Esc | Start |
 
 I tasti di guida si cambiano in Opzioni → Tasti di guida. Il terzo e il quarto giocatore usano un controller.
+
+## Giocare in rete locale
+
+Serve l'app per Mac o Windows, la stessa versione su tutti i computer.
+
+1. Uno sceglie **Rete locale → Ospita una partita**, poi pista e garage.
+2. Gli altri scelgono **Rete locale** e la partita dall'elenco. Se non compare, scrivono l'indirizzo che chi ospita vede nel garage.
+3. Ognuno entra nel garage con il proprio dispositivo. Quando tutti sono pronti si parte.
+
+Se il sistema chiede il permesso di usare la rete, va accettato (su Windows: "Reti private"). Il gioco usa la porta 47810, TCP e UDP. Alcune reti di scuole e alberghi isolano i computer: lì non funziona.
 
 ## Sviluppo
 

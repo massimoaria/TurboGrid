@@ -26,7 +26,7 @@ const LENGTH_TEXT: Record<number, TextKey> = { 5: 'raceShort', 10: 'raceMedium',
 const recordText = ({ name, car, difficulty }: LapRecord): string =>
   [name, t(car), t(difficulty)].filter(Boolean).join(', ');
 
-export function createTitleScreen(go: { race: () => void; championship: () => void; load: (() => void) | null; records: () => void; options: () => void }): Screen {
+export function createTitleScreen(go: { race: () => void; championship: () => void; load: (() => void) | null; network: () => void; records: () => void; options: () => void }): Screen {
   const view = createPage('', undefined, 0.6);
   const title = centred(t('title'), 260, 150, COLOR.accent);
   title.style.fontWeight = '900';
@@ -36,13 +36,14 @@ export function createTitleScreen(go: { race: () => void; championship: () => vo
       { label: t('singleRace'), confirm: go.race },
       { label: t('championship'), confirm: go.championship },
       ...(go.load ? [{ label: t('loadGame'), confirm: go.load }] : []),
+      { label: t('network'), confirm: go.network },
       { label: t('records'), confirm: go.records },
       { label: t('options'), confirm: go.options },
     ],
     520,
-    64,
+    58,
   );
-  list.view.position.set(CENTRE - 260, 575);
+  list.view.position.set(CENTRE - 260, 565);
   // The six models lined up under the title
   const cars = CAR_IDS.map((model, i) => {
     const car = new CarView({ ...playerLivery(0, [10, 0, 1, 2, 5, 4][i] ?? i), accent: 0xffffff }, model, false);

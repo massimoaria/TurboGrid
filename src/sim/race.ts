@@ -52,6 +52,8 @@ export class Race {
   time: number;
   /** Car indices of the human players, in player order. */
   readonly players: readonly number[];
+  /** Those sitting at this computer: sounds, messages and the data panels are for them. */
+  here: readonly number[];
   /** Until when each car has no power, after a jump start (race time). */
   readonly heldUntil: number[];
   /** Finish time per car, or null while racing. */
@@ -63,8 +65,8 @@ export class Race {
   /** Retired cars, the last to stop first. */
   private readonly retired: number[] = [];
   private readonly nextFault: number[];
-  /** When the last human crossed the line; null while somebody is still racing. */
-  private humansDoneAt: number | null = null;
+  /** Players who left: the AI drives for them, and nobody waits for their car. */
+  private readonly gone = new Set<number>();
   private concluded = false;
 
   constructor(
@@ -80,6 +82,7 @@ export class Race {
     this.time = -RACE.countdown - extraHold;
     const slot = (i: number): number => participants[i]?.player ?? i;
     this.players = participants.flatMap(({ human }, i) => (human ? [i] : [])).sort((a, b) => slot(a) - slot(b));
+    this.here = this.players;
     this.heldUntil = participants.map(() => 0);
     this.world = new World(track, tuning, participants.map(({ stats }) => stats ?? CARS.lince), patches);
     this.finishTimes = participants.map(() => null);
@@ -96,7 +99,19 @@ export class Race {
 
   /** How long everybody has been waiting for the AI cars to arrive (s), or null if a human is still racing. */
   get waiting(): number | null {
-    return this.phase === 'racing' && this.humansDoneAt !== null ? this.time - this.humansDoneAt : null;
+    const present = this.players.filter((i) => !this.gone.has(i));
+    if (this.phase !== 'racing' || present.length === 0) return null;
+    // Until the last one arrives, null counts as a finish that never comes.
+    const last = Math.max(...present.map((i) => this.finishTimes[i] ?? Infinity));
+    return last === Infinity ? null : this.time - last;
+  }
+
+  /** A player has left for good: from now on the AI drives, calmly. */
+  abandon(car: number): void {
+    const participant = this.participants[car];
+    if (!participant || !this.players.includes(car)) return;
+    this.gone.add(car);
+    participant.controller = participant.coolDown;
   }
 
   /** The humans do not want to wait: the race ends at the next step, in the order on track. */
@@ -143,7 +158,7 @@ export class Race {
   leadingHumanDistance(): number | null {
     let best: number | null = null;
     this.players.forEach((i) => {
-      if (this.finishTimes[i] !== null) return;
+      if (this.finishTimes[i] !== null || this.gone.has(i)) return;
       const distance = this.world.entrants[i]?.lap.distance ?? 0;
       best = Math.max(best ?? -Infinity, distance);
     });
@@ -199,9 +214,8 @@ export class Race {
 
   private isOver(): boolean {
     if (this.finishers.length + this.retired.length === this.participants.length) return true;
-    const humans = this.players;
-    if (humans.length === 0) return this.time > this.laps * RACE.maxLapTime;
-    if (humans.every((i) => this.finishTimes[i] !== null)) this.humansDoneAt ??= this.time;
-    return this.humansDoneAt !== null && (this.concluded || this.time - this.humansDoneAt >= RACE.finishWindow);
+    if (this.players.length === this.gone.size) return this.time > this.laps * RACE.maxLapTime;
+    const { waiting } = this;
+    return waiting !== null && (this.concluded || waiting >= RACE.finishWindow);
   }
 }

@@ -34,6 +34,8 @@ export class Lobby {
   readonly players: LobbyPlayer[] = [];
   /** Players of a running championship: that many, with their own cars. They only choose device and aids. */
   locked: number | null = null;
+  /** Players at other computers, in a race over the network: they take places and colours too. */
+  elsewhere: readonly { color: number }[] = [];
 
   constructor(private readonly settings: Pick<Settings, 'players'>) {}
 
@@ -60,7 +62,7 @@ export class Lobby {
         players.forEach((_, i) => this.stopWriting(i));
         return 'leave';
       }
-      if (action === 'confirm' && players.length < (this.locked ?? MAX_PLAYERS)) {
+      if (action === 'confirm' && players.length < (this.locked ?? MAX_PLAYERS - this.elsewhere.length)) {
         players.push({ device, ready: false, row: this.locked === null ? FIRST_ROW : AIDS_ROW, writing: false });
       }
       return null;
@@ -85,6 +87,15 @@ export class Lobby {
     this.locked = locked;
     if (locked !== null) this.players.splice(locked);
     for (const player of this.players) Object.assign(player, { ready: false, writing: false, row: locked === null ? FIRST_ROW : AIDS_ROW });
+  }
+
+  /** Leaves the places that others took first, and the colours in `reserved`. */
+  makeRoom(reserved: readonly number[]): void {
+    this.players.splice(Math.max(0, MAX_PLAYERS - this.elsewhere.length));
+    this.players.forEach((_, slot) => {
+      const setup = this.settings.players[slot] as PlayerSetup;
+      if (reserved.includes(setup.color)) setup.color = nextOf(this.freeColors(slot), setup.color);
+    });
   }
 
   /** Drops players whose controller is no longer there. */
@@ -123,10 +134,13 @@ export class Lobby {
     if (key === 'car') setup.car = nextOf(CAR_IDS, setup.car, step);
     if (key === 'aids') setup.aids = !setup.aids;
     if (key === 'color') {
-      // Colours of the other places are skipped, even if free: whoever joins later finds their own.
-      const others = this.settings.players.filter((_, i) => i !== slot).map((p) => p.color);
-      const free = DRIVERS.map((_, i) => i).filter((i) => !others.includes(i));
-      setup.color = nextOf(free, setup.color, step);
+      setup.color = nextOf(this.freeColors(slot), setup.color, step);
     }
+  }
+
+  /** Colours of the other places are skipped, even if free: whoever joins later finds their own. */
+  private freeColors(slot: number): number[] {
+    const others = [...this.settings.players.filter((_, i) => i !== slot), ...this.elsewhere].map((p) => p.color);
+    return DRIVERS.map((_, i) => i).filter((i) => !others.includes(i));
   }
 }

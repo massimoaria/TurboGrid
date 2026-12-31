@@ -127,7 +127,7 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - [x] README, app per Mac e Windows, controlli automatici su GitHub
 - [x] **Stop: prova dell'utente** (approvata; Intermedio ritoccato)
 
-## Fase 8: Gioco in rete locale (piano, da approvare)
+## Fase 8: Gioco in rete locale (approvata)
 
 **Obiettivo:** da 2 a 4 persone su computer diversi della stessa rete, Mac e Windows insieme, senza internet né account. Solo nell'app desktop: una pagina del browser non può ospitare una partita.
 
@@ -147,11 +147,11 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - Versioni diverse del gioco non si collegano: un messaggio dice quale aggiornare.
 
 ### Lavori
-- [ ] **8.1 Basi.** Avviare l'app Windows su GitHub in automatico (finora mai avviata). Separare la preparazione della gara (`startRace` in `main.ts`) dai dispositivi: dati semplici che si possono inviare
-- [ ] **8.2 Protocollo** (`src/net/`, senza Electron né grafica): messaggi, controlli su ogni dato ricevuto, copia della gara per gli ospiti. Test in Node con ritardi e messaggi persi simulati
-- [ ] **8.3 Collegamento** (`desktop/`): stanza, ricerca, indirizzo a mano, ponte ristretto fra gioco e rete. Il gioco che ospita non deve rallentare quando la finestra è coperta
-- [ ] **8.4 Schermate:** "Rete locale" nel menu → ospita / entra → garage condiviso → gara → risultati
-- [ ] **8.5 Gara in rete:** semaforo, pausa, scollegamenti, suoni ed effetti anche dagli ospiti. Misurare il ritardo dei comandi; se si sente, l'auto dell'ospite si muove subito e si corregge dopo
+- [x] **8.1 Basi.** Avviare l'app Windows su GitHub in automatico (finora mai avviata). Separare la preparazione della gara (`startRace` in `main.ts`) dai dispositivi: dati semplici che si possono inviare
+- [x] **8.2 Protocollo** (`src/net/`, senza Electron né grafica): messaggi, controlli su ogni dato ricevuto, copia della gara per gli ospiti. Test in Node con ritardi e messaggi persi simulati
+- [x] **8.3 Collegamento** (`desktop/`): stanza, ricerca, indirizzo a mano, ponte ristretto fra gioco e rete. Il gioco che ospita non deve rallentare quando la finestra è coperta
+- [x] **8.4 Schermate:** "Rete locale" nel menu → ospita / entra → garage condiviso → gara → risultati
+- [x] **8.5 Gara in rete:** semaforo, pausa, scollegamenti, suoni ed effetti anche dagli ospiti. Misurare il ritardo dei comandi; se si sente, l'auto dell'ospite si muove subito e si corregge dopo
 - [ ] **Stop: prova dell'utente su due computer (gara singola)**
 - [ ] **8.6 Campionato in rete:** officina di ciascuno sul proprio computer, salvataggio e ripresa con le stesse persone
 - [ ] **8.7** README, note, nuovi installer

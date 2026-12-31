@@ -1,28 +1,29 @@
 import { Application, Container, Graphics } from 'pixi.js';
-import { withAssist } from './ai/assist';
-import { createField, type HumanEntry } from './ai/field';
+import { createRace, drawLuck, type RaceSetup } from './ai/raceSetup';
 import { buildRacingLines, type RacingLine } from './ai/racingLine';
 import { AudioPlayer } from './audio/player';
 import { isKeyboard, Lobby, nextOf, type DeviceId, type MenuAction } from './core/lobby';
 import { FixedStepper } from './core/loop';
-import { DIFFICULTIES } from './data/difficulty';
 import { ENGINE_IDS } from './data/engines';
-import { boostChargesFor, START } from './data/race';
 import { TRACKS } from './data/tracks';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
-import { difficultyUnder, resolveWeather, underWeather, type WeatherId } from './data/weather';
+import { resolveWeather, underWeather } from './data/weather';
 import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
-import { setLanguage } from './i18n';
+import { setLanguage, t, type TextKey } from './i18n';
 import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
 import { Gamepads, type PadAction } from './input/gamepad';
 import { Keyboard } from './input/keyboard';
+import { BUILD } from './net/build';
+import { GuestSession, type Goodbye } from './net/guest';
+import { HostSession } from './net/host';
+import { HOST } from './net/link';
+import type { RoomRace, Seat } from './net/messages';
 import { Demo } from './render/demo';
-import { RaceView } from './render/raceView';
+import { RaceView, type RaceRole } from './render/raceView';
 import { createTrackView, type TrackView } from './render/trackView';
-import type { Command } from './sim/car';
+import { IDLE, type Command } from './sim/car';
 import { createChampionship, gridOf, gridOrder, isFinished, nextTrack, nextWeather, pointsFor, recordRace, type Championship } from './sim/championship';
-import { planPatches } from './sim/patches';
-import { Race, type RaceEvent } from './sim/race';
+import type { Controller, Race, RaceEvent } from './sim/race';
 import { buildTrack, type Track } from './sim/track';
 import { Records } from './storage/records';
 import { Saves } from './storage/saves';
@@ -32,7 +33,10 @@ import type { Screen } from './ui/screens/common';
 import { createKeysScreen } from './ui/screens/keys';
 import { createGarageScreen } from './ui/screens/garage';
 import { createOptionsScreen, createRecordsScreen, createSetupScreen, createTitleScreen } from './ui/screens/menus';
+import { createNetworkScreen, createNotice } from './ui/screens/network';
 import { createWorkshop } from './ui/screens/workshop';
+
+const FAREWELL = { lost: 'closedLost', version: 'closedVersion', full: 'closedFull' } as const satisfies Record<Goodbye, string>;
 
 /** Results and finish messages stay at least this long (s). */
 const READING_TIME = 1.2;
@@ -78,7 +82,16 @@ async function start(): Promise<void> {
   fit();
 
   let paused = false;
-  let current: { race: Race; view: RaceView } | null = null;
+  /** `mine`: for each player here, their place from P1 = 0. The same number, unless others play elsewhere. */
+  let current: { race: Race; view: RaceView; mine: readonly number[] } | null = null;
+  /** Connections with other computers, in the desktop app only. */
+  const link = window.turboGridLan ?? null;
+  /** A game with other computers: this one decides (`host`) or follows (`guest`). */
+  let host: { session: HostSession; addresses: string[] } | null = null;
+  let guest: GuestSession | null = null;
+  /** What the host has chosen, for its guests. */
+  let away: RoomRace | null = null;
+  const clock = (): number => performance.now() / 1000;
   let screen: Screen | null = null;
   /** The championship being played, or null for single races. */
   let championship: Championship | null = null;
@@ -97,10 +110,20 @@ async function start(): Promise<void> {
   const keyboard = new Keyboard(window);
   const gamepads = new Gamepads(() => navigator.getGamepads(), onPad, onPadLost);
 
+  /** The race to come, as chosen here or by the host. */
+  function chosenRace(): RoomRace {
+    if (away) return away;
+    if (championship) {
+      const { difficulty, laps } = championship;
+      return { track: nextTrack(championship), weather: nextWeather(championship), difficulty, laps };
+    }
+    const { track, difficulty, laps, weather } = settings;
+    return { track, weather: resolveWeather(weather, (tracks.get(track) as Track).theme, luck), difficulty, laps };
+  }
+
   function showTrack(): TrackView {
-    const id = championship ? nextTrack(championship) : settings.track;
+    const { track: id, weather } = chosenRace();
     const track = tracks.get(id) as Track;
-    const weather: WeatherId = championship ? nextWeather(championship) : resolveWeather(settings.weather, track.theme, luck);
     if (scenery?.id === id && scenery.view.weather === weather) return scenery.view;
     stopDemo();
     scenery?.view.destroy();
@@ -127,7 +150,7 @@ async function start(): Promise<void> {
   function startDemo(): void {
     const view = showTrack();
     if (demo || !settings.fullDetail) return;
-    const track = tracks.get(settings.track) as Track;
+    const track = tracks.get(chosenRace().track) as Track;
     demo = new Demo(track, linesOf(track), view, app.renderer, true);
     scene.addChildAt(demo.view, 1);
   }
@@ -150,12 +173,14 @@ async function start(): Promise<void> {
     scene.addChild(screen.view);
   }
   const openTitle = (): void => {
+    disconnect();
     championship = null;
     open(() =>
       createTitleScreen({
         race: openSetup,
         championship: openChampionshipSetup,
         load: saves.isEmpty ? null : openLoad,
+        network: openNetwork,
         records: openRecords,
         options: openOptions,
       }),
@@ -164,7 +189,7 @@ async function start(): Promise<void> {
   };
   const openRecords = (): void => open(() => createRecordsScreen(tracks, records, openTitle));
   const openSetup = (): void =>
-    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: raceChanged }), true);
+    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: host ? openNetwork : openTitle, trackChanged: raceChanged }), true);
   const garage = (start: () => void, back: () => void): void => {
     open(() => createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start, back }));
     inGarage = true;
@@ -173,8 +198,118 @@ async function start(): Promise<void> {
   const openGarage = (): void => {
     lobby.reopen();
     lobby.keepConnected(isPresent);
-    garage(startRace, openSetup);
+    if (host || guest) openSharedGarage();
+    else garage(startRace, openSetup);
   };
+
+  function disconnect(): void {
+    host?.session.close();
+    guest?.close();
+    host = null;
+    guest = null;
+    away = null;
+    lobby.elsewhere = [];
+  }
+  function openNetwork(): void {
+    disconnect();
+    if (!link) {
+      open(() => createNotice('network', ['networkOnlyApp'], openTitle));
+      return;
+    }
+    open(() =>
+      createNetworkScreen(link, {
+        host: async () => {
+          const addresses = await link.host({ name: link.computerName, build: BUILD, players: 0 });
+          const on = {
+            pause: (paused: boolean, by: string) => setPaused(paused, by),
+            left: (name: string) => current?.view.tell(`${name} ${t('playerLeft')}`),
+          };
+          host = { session: new HostSession(link, BUILD, on, clock), addresses };
+          openSetup();
+        },
+        join: async (address) => {
+          await link.join(address);
+          guest = follow(new GuestSession(link, BUILD, guestEvents, clock));
+        },
+        back: openTitle,
+      }),
+    );
+  }
+  const follow = (session: GuestSession): GuestSession => {
+    lobby.reopen();
+    lobby.players.length = 0;
+    return session;
+  };
+  const guestEvents: ConstructorParameters<typeof GuestSession>[2] = {
+    room: ({ race }) => {
+      const entered = away === null;
+      const changed = !entered && JSON.stringify(away) !== JSON.stringify(race);
+      away = race;
+      if (entered) openGarage();
+      else if (changed && !current) showTrack();
+    },
+    race: (setup, mine) => {
+      away = setup;
+      beginRace(setup, mine, () => setup.players.map(() => () => IDLE), 'guest');
+      if (current) guest?.show(current.race);
+    },
+    events: (list) => {
+      for (const event of list) if (current) onRaceEvent(event, current);
+    },
+    pause: (by) => {
+      if (!current) return;
+      paused = by !== null && current.race.phase !== 'over';
+      current.view.pausedBy = by ?? '';
+      if (!paused) lost = null;
+    },
+    garage: () => openGarage(),
+    closed: (why) => {
+      disconnect();
+      open(() => createNotice('networkClosed', [FAREWELL[why]], openNetwork));
+    },
+  };
+  function openSharedGarage(): void {
+    open(() =>
+      createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start: () => undefined, back: host ? openSetup : openNetwork }, {
+        you: () => guest?.room?.you ?? HOST,
+        others: () => guest?.others ?? host?.session.remoteSeats ?? [],
+        nameOf: (owner) => (guest ?? host?.session)?.nameOf(owner) ?? '',
+        difficulty: () => chosenRace().difficulty,
+        note: () => {
+          if (host) {
+            const { undecided } = host.session;
+            if (undecided.length > 0) return `${t('roomWaiting')} ${undecided.join(', ')}`;
+            return host.addresses.length > 0 ? `${t('roomAddress')} ${host.addresses.join('   /   ')}` : t('roomNoNetwork');
+          }
+          if (guest?.room?.racing) return t('roomRacing');
+          const race = chosenRace();
+          const number = TRACKS.findIndex((def) => def.id === race.track);
+          return [`${number + 1}. ${t(race.track as TextKey)}`, t(race.difficulty), `${race.laps} ${t('laps').toLowerCase()}`, t(race.weather)].join('      ');
+        },
+      }),
+    );
+    inGarage = true;
+  }
+  /** Players sitting here, for the other computers. */
+  const seatsHere = (): Seat[] => lobby.players.map(({ ready }, i) => ({ ...(settings.players[i] as PlayerSetup), ready }));
+
+  /** Every frame: what the players do in the garage is told to the others, and theirs is seen here. */
+  function updateRoom(): void {
+    const others = guest?.others ?? host?.session.remoteSeats;
+    if (!others) return;
+    lobby.elsewhere = others;
+    // Two players never have the same colour: who came later changes.
+    const you = guest?.room?.you ?? HOST;
+    if (!current) lobby.makeRoom(others.filter(({ owner }) => owner < you).map(({ color }) => color));
+    guest?.update(seatsHere());
+    if (!host) return;
+    host.session.update(seatsHere(), chosenRace());
+    const players = lobby.players.length + others.length;
+    if (players !== announced) link?.describe({ name: link.computerName, build: BUILD, players });
+    announced = players;
+    if (inGarage && host.session.canStart) startRace();
+  }
+  let announced = -1;
 
   const openChampionshipSetup = (): void => {
     championship = null;
@@ -258,50 +393,63 @@ async function start(): Promise<void> {
       ),
     );
 
+  /** What a player here does with their device. */
+  const inputOf = (slot: number): Command => {
+    // Read from the player each time: a reconnected controller may have another number.
+    const player = lobby.players[slot];
+    if (!player) return IDLE;
+    return lobby.players.length === 1 ? anyCommand(keyboard, gamepads, settings.keys) : deviceCommand(player.device, keyboard, gamepads, settings.keys);
+  };
+
   function startRace(): void {
+    const here = lobby.players.map((_, slot): Controller => () => inputOf(slot));
+    const players = lobby.players.map((_, slot) => {
+      const { name, car, color, aids } = settings.players[slot] as PlayerSetup;
+      const saved = championship?.competitors[slot]?.human;
+      if (saved) saved.aids = aids;
+      return { name, car, color, aids };
+    });
+    // The race itself is deterministic; only this luck is not.
+    const setup: RaceSetup = {
+      ...chosenRace(),
+      ...drawLuck(Math.random),
+      players: host?.session.players ?? players,
+      ...(championship && { grid: gridOf(championship) }),
+    };
+    const role = host ? 'host' : championship ? 'championship' : 'alone';
+    // The players of the host come first: their place is their number here.
+    beginRace(setup, [...players.keys()], () => host?.session.inputs(here) ?? here, role);
+    if (host && current) host.session.start(setup, current.race);
+  }
+
+  function beginRace(setup: RaceSetup, mine: readonly number[], inputs: () => readonly Controller[], role: RaceRole): void {
     keyboard.releaseAll();
     current?.view.destroy();
     screen?.view.destroy({ children: true });
     screen = null;
+    inGarage = false;
     stopDemo();
     curtain.alpha = 1;
     const ground = showTrack();
-    const { laps, difficulty: level } = championship ?? settings;
-    const track = tracks.get(championship ? nextTrack(championship) : settings.track) as Track;
-    const lines = linesOf(track);
-    const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
-    const difficulty = DIFFICULTIES[level];
-    tuning.boostCharges = boostChargesFor(laps, DEFAULT_TUNING.boostCharges);
-    const alone = lobby.players.length === 1;
-    const humans = lobby.players.map((player, slot): HumanEntry => {
-      const { car, color, aids, name } = settings.players[slot] as PlayerSetup;
-      const saved = championship?.competitors[slot]?.human;
-      if (saved) saved.aids = aids;
-      // Read from the player each time: a reconnected controller may have another number.
-      const input = (): Command => (alone ? anyCommand(keyboard, gamepads, settings.keys) : deviceCommand(player.device, keyboard, gamepads, settings.keys));
-      return { controller: aids ? withAssist(input, difficulty.assist, track, idealLine) : input, model: car, color, name };
-    });
-    // The race itself is deterministic; only these two choices are not.
-    const seed = Math.floor(Math.random() * 2 ** 31);
-    const extraHold = Math.random() * START.extraHold;
-    const field = createField({ track, lines, difficulty: difficultyUnder(difficulty, ground.weather), laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
-    const race = new Race(track, underWeather(tuning, ground.weather), field, laps, extraHold, planPatches(track, ground.weather, seed));
-    current = { race, view: new RaceView(race, field, settings, app.renderer, ground, championship && pointsFor) };
+    const track = tracks.get(setup.track) as Track;
+    const { race, field } = createRace(setup, track, linesOf(track), inputs(), tuning);
+    race.here = mine.flatMap((place) => race.players[place] ?? []);
+    current = { race, view: new RaceView(race, field, settings, app.renderer, ground, championship && pointsFor, role), mine };
     scene.addChild(current.view.view);
     overFor = 0;
     paused = false;
     lost = null;
   }
 
-  function onRaceEvent(event: RaceEvent, { race, view }: { race: Race; view: RaceView }): void {
+  function onRaceEvent(event: RaceEvent, { race, view, mine }: NonNullable<typeof current>): void {
     audio.onEvent(event, race);
     view.onEvent(event);
     if (event.type === 'over' && championship) finishRound(championship, race);
     if (event.type !== 'lap' || !event.best) return;
-    const slot = race.players.indexOf(event.car);
+    const slot = mine.indexOf(race.players.indexOf(event.car));
     const setup = settings.players[slot];
     if (!setup) return;
-    const lap = { time: event.time, car: setup.car, difficulty: (championship ?? settings).difficulty, name: setup.name };
+    const lap = { time: event.time, car: setup.car, difficulty: chosenRace().difficulty, name: setup.name };
     if (records.submit(race.world.track.id, lap)) view.announceRecord(event.car);
   }
 
@@ -334,31 +482,46 @@ async function start(): Promise<void> {
     if (!current || paused) return false;
     const { race } = current;
     if (race.phase === 'over') {
-      if (overFor > READING_TIME) leave();
+      // The guests stay until the host moves on.
+      if (overFor > READING_TIME && !guest) leave();
       return true;
     }
     if (race.waiting === null) return false;
-    if (race.waiting > READING_TIME) race.conclude();
+    if (race.waiting > READING_TIME && !guest) race.conclude();
     return true;
   }
 
-  function togglePause(): void {
-    if (current) paused = !paused && current.race.phase !== 'over';
+  /** `by`: the computer that asked, if it is another one. */
+  function setPaused(on: boolean, by = ''): void {
+    if (!current) return;
+    paused = on && current.race.phase !== 'over';
+    current.view.pausedBy = by;
     if (!paused) lost = null;
+    host?.session.setPaused(paused ? by || (link?.computerName ?? '') : null);
+  }
+  function togglePause(): void {
+    // Everybody stops together: the host says when.
+    if (guest) guest.askPause(!paused);
+    else setPaused(!paused);
   }
 
   /** With company, a race can be dropped only from the pause or at the end: not by a slip of the thumb. */
   const canLeave = (): boolean => current !== null && (paused || current.race.phase === 'over');
   const restart = (): void => {
-    if (championship) return;
-    if (canLeave() || (current && lobby.players.length === 1)) {
+    if (championship || guest) return;
+    if (canLeave() || (current && lobby.players.length === 1 && !host)) {
       luck = Math.random();
       startRace();
     }
   };
   const leave = (): void => {
     if (!canLeave()) return;
-    if (!championship) {
+    if (guest) openNetwork();
+    else if (host) {
+      luck = Math.random();
+      host.session.backToGarage();
+      openGarage();
+    } else if (!championship) {
       luck = Math.random();
       openSetup();
     } else if (isFinished(championship)) {
@@ -395,13 +558,14 @@ async function start(): Promise<void> {
       // Elsewhere the places are fixed: they are checked before the next race.
       if (inGarage) lobby.keepConnected((device) => device !== `pad${index}`);
     } else if (current.race.phase !== 'over') {
-      paused = true;
+      if (guest) guest.askPause(true);
+      else setPaused(true);
       lost = slot;
     }
   }
 
   keyboard.onType = (key) => {
-    const taken = !current && lobby.type(key);
+    const taken = !current && (lobby.type(key) || (screen?.type?.(key) ?? false));
     if (taken) save();
     return taken;
   };
@@ -434,16 +598,23 @@ async function start(): Promise<void> {
   const stepper = new FixedStepper(SIM_DT, () => {
     if (!current) return;
     current.view.beforeStep();
-    for (const event of current.race.step()) onRaceEvent(event, current);
+    const events = current.race.step();
+    host?.session.afterStep(events);
+    for (const event of events) onRaceEvent(event, current);
   });
   let alpha = 1;
   app.ticker.add((ticker) => {
     const seconds = ticker.elapsedMS / 1000;
     gamepads.poll();
+    updateRoom();
     if (current) {
-      if (!paused) alpha = stepper.advance(seconds);
+      if (guest) {
+        // The race is run elsewhere: here it only follows.
+        guest.drive(lobby.players.map((_, slot) => inputOf(slot)));
+        alpha = 1;
+      } else if (!paused) alpha = stepper.advance(seconds);
       if (current.race.phase === 'over') overFor += seconds;
-      current.view.update(alpha, paused, seconds, lost === null ? null : lost + 1);
+      current.view.update(alpha, paused, seconds, lost === null ? null : (current.mine[lost] ?? lost) + 1);
       fit(settings.shake && !paused ? current.view.shake : undefined);
     }
     demo?.update(seconds);
@@ -463,7 +634,7 @@ async function start(): Promise<void> {
     };
     keyboard.onPress('KeyT', createTuningPanel(tuning, retune));
     // For inspection from the browser console.
-    Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby, settings, saves, championship: () => championship } });
+    Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby, settings, saves, championship: () => championship, room: () => host?.session ?? guest } });
   }
 }
 
