@@ -25,7 +25,7 @@ function memory() {
 const anna: C.HumanSetup = { name: 'ANNA', car: 'toro', color: 4, aids: true };
 const luca: C.HumanSetup = { name: '', car: 'falco', color: 0, aids: false };
 const create = (humans = [anna, luca], seed = 5): C.Championship =>
-  C.createChampionship({ seed, difficulty: 'base', laps: 5, workshop: true }, humans);
+  C.createChampionship({ seed, difficulty: 'base', laps: 5, workshop: true, weather: 'random' }, humans);
 /** Arrival order with the given competitors in front. */
 const order = (...first: number[]): number[] => [...first, ...Array.from({ length: CAR_COUNT }, (_, i) => i).filter((i) => !first.includes(i))];
 
@@ -220,5 +220,21 @@ describe('crash sounds', () => {
       expect(level(0, 0.03)).toBeGreaterThan(4 * level(0.3, 0.4));
       expect(Math.abs(samples.at(-1)!)).toBeLessThan(0.001);
     }
+  });
+});
+
+describe('weather', () => {
+  it('stays the same after loading, and changes from race to race', () => {
+    const c = create();
+    const rounds = Array.from({ length: C.ROUNDS }, (_, i) => C.nextWeather({ ...c, results: Array(i).fill([]) }));
+    expect(C.nextWeather(structuredClone(c))).toBe(rounds[0]);
+    expect(new Set(rounds).size).toBeGreaterThan(1);
+  });
+
+  it('is the usual one of the track in games saved by older versions', () => {
+    const old = { ...create(), weather: undefined };
+    const loaded = parseChampionship(old);
+    expect(loaded?.weather).toBe('typical');
+    expect(parseChampionship({ ...old, weather: 'hail' })).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { EFFECTS } from '../data/effects';
+import { WEATHER, type Weather, type WeatherId } from '../data/weather';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
@@ -16,8 +17,10 @@ export class CarEffects {
   private readonly particles: Particles;
   /** Shift of the screen after a hit, 0..1. */
   private jolt = 0;
+  private readonly weather: Weather;
 
-  constructor(private readonly race: Race, private readonly theme: Theme, full: boolean) {
+  constructor(private readonly race: Race, private readonly theme: Theme, weather: WeatherId, full: boolean) {
+    this.weather = WEATHER[weather];
     this.particles = new Particles(textures().puff, full ? 1 : EFFECTS.reduced);
   }
 
@@ -75,17 +78,21 @@ export class CarEffects {
       }
       return;
     }
-    if (car.surface === 'wet') {
-      for (let n = this.particles.due(EFFECTS.sprayRate * Math.min(1, speed / 250), seconds); n > 0; n--) {
+    // In the rain every car lifts a cloud of water; it is thinner than on the puddles, or it would hide the race.
+    const wet = car.surface === 'puddle' ? 1.8 : car.surface === 'wet' ? 1 : this.weather.rain * EFFECTS.rainSpray;
+    if (this.weather.snow) this.powder(car, speed, seconds, rear);
+    if (wet > 0) {
+      for (let n = this.particles.due(EFFECTS.sprayRate * wet * Math.min(1, speed / 250), seconds); n > 0; n--) {
         const mist = Math.random() < 0.6;
         this.particles.emit(...rear(), {
           texture: mist ? puff : textures().dot, color: mist ? 0xd6ecf8 : 0xb9e2f7, life: random(0.25, 0.55),
-          size: mist ? [6, 26] : [3, 1.5], alpha: mist ? 0.45 : 0.9, drag: 3,
+          size: mist ? [6, 26] : [3, 1.5], alpha: (mist ? 0.45 : 0.9) * Math.min(1, 0.5 + 0.5 * wet), drag: 3,
           vx: car.vx * 0.45 + random(-70, 70), vy: car.vy * 0.45 + random(-70, 70),
         });
       }
       return;
     }
+    if (this.weather.snow) return;
     const slide = clamp((car.slide - EFFECTS.smokeFrom) / (EFFECTS.smokeFull - EFFECTS.smokeFrom), 0, 1);
     const launching = this.race.phase === 'racing' && this.race.time < EFFECTS.launchTime && speed > 4;
     const rate = (slide > 0 ? 0.35 + 0.65 * slide : 0) * EFFECTS.smokeRate + (launching ? EFFECTS.launchRate : 0);
@@ -93,6 +100,17 @@ export class CarEffects {
       this.particles.emit(...rear(), {
         texture: puff, color: 0xe6e8ee, life: random(0.45, 0.95), size: [6, random(20, 34)], alpha: 0.2 + 0.22 * slide, drag: 2.2,
         vx: car.vx * 0.22 + random(-14, 14), vy: car.vy * 0.22 + random(-14, 14),
+      });
+    }
+  }
+
+  /** Snow raised by the wheels, more when sliding. */
+  private powder(car: CarState, speed: number, seconds: number, rear: () => [number, number]): void {
+    const rate = EFFECTS.powderRate * Math.min(1, speed / 250) * (0.5 + clamp(car.slide / EFFECTS.smokeFull, 0, 1));
+    for (let n = this.particles.due(rate, seconds); n > 0; n--) {
+      this.particles.emit(...rear(), {
+        texture: textures().puff, color: 0xffffff, life: random(0.35, 0.8), size: [6, random(18, 30)], alpha: 0.4, drag: 2.6,
+        vx: car.vx * 0.3 + random(-30, 30), vy: car.vy * 0.3 + random(-30, 30),
       });
     }
   }

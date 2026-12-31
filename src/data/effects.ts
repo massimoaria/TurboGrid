@@ -15,6 +15,9 @@ export const EFFECTS = {
   launchRate: 30,
   dustRate: 48,
   sprayRate: 60,
+  /** Spray in heavy rain, compared with a puddle. */
+  rainSpray: 0.6,
+  powderRate: 34,
   boostRate: 70,
   faultRate: 26,
 

@@ -4,7 +4,9 @@ import type { RacingLine } from '../ai/racingLine';
 import { FixedStepper } from '../core/loop';
 import { DIFFICULTIES } from '../data/difficulty';
 import { DEFAULT_TUNING } from '../data/tuning';
+import { underWeather } from '../data/weather';
 import { SIM_DT } from '../data/world';
+import { planPatches } from '../sim/patches';
 import { Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import { RaceScene } from './raceScene';
@@ -22,7 +24,7 @@ export class Demo {
   constructor(track: Track, lines: readonly RacingLine[], ground: TrackView, renderer: Renderer, full: boolean) {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const field = createField({ track, lines, difficulty: DIFFICULTIES.advanced, seed, humans: [], laps: LAPS, faults: false });
-    const race = new Race(track, DEFAULT_TUNING, field, LAPS);
+    const race = new Race(track, underWeather(DEFAULT_TUNING, ground.weather), field, LAPS, 0, planPatches(track, ground.weather, seed));
     while (race.time < HEAD_START) race.step();
     this.scene = new RaceScene(race, field, renderer, ground, full);
     this.stepper = new FixedStepper(SIM_DT, () => {

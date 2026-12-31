@@ -92,6 +92,20 @@ Superfici:
 | Asfalto bagnato | 70% | 95% |
 | Erba | 55% | 55% |
 | Ghiaia | 45% | 40% |
+| Pozzanghera (si forma in gara) | 60% | 93% |
+| Lastra di ghiaccio (si forma in gara) | 42% | 100% |
+
+Meteo, scelto prima della gara e uguale per tutte le auto (valori in `data/weather.ts`):
+
+| Meteo | Aderenza e frenata | Accelerazione | Velocità massima |
+|---|---|---|---|
+| Sole, notte | 100% | 100% | 100% |
+| Pioggia debole | 88% | 96% | 98% |
+| Pioggia forte | 75% | 90% | 95% |
+| Neve e ghiaccio | 62% | 82% | 92% |
+
+- Si può anche scegliere "tipico della pista" (predefinito) o "a sorpresa". In campionato la sorpresa dipende dal seed, quindi non cambia ricaricando.
+- Con pioggia e neve, durante la gara nascono pozzanghere o lastre di ghiaccio in punti casuali della pista; resta sempre un passaggio libero a lato.
 
 Collisioni:
 
@@ -284,4 +298,4 @@ La fase 1 è la più importante: non passare oltre finché la guida non convince
 
 ### Fuori ambito per ora
 
-Multiplayer online, dispositivi mobili, editor di piste, pit stop, usura gomme, danni permanenti, meteo variabile, replay.
+Multiplayer online, dispositivi mobili, editor di piste, pit stop, usura gomme, danni permanenti, meteo che cambia durante la gara, replay.

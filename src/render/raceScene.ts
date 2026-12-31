@@ -4,8 +4,8 @@ import { wrapAngle } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
 import { CarEffects } from './carEffects';
 import { CarView } from './carView';
+import { PatchView } from './patchView';
 import { SkidMarks } from './skidMarks';
-import { THEMES } from './themes';
 import type { TrackView } from './trackView';
 
 interface Pose {
@@ -28,20 +28,21 @@ export class RaceScene {
   private readonly levels = [new Container(), new Container()] as const;
   /** Headlights on the asphalt of each level. */
   private readonly beams = [new Container(), new Container()] as const;
+  private readonly patches: PatchView;
   private previous: Pose[];
 
   constructor(private readonly race: Race, field: readonly FieldEntry[], renderer: Renderer, private readonly track: TrackView, full: boolean) {
-    const theme = THEMES[race.world.track.theme];
-    const { bridge, sky } = track;
+    const { bridge, sky, theme, weather } = track;
     const onLevel = (level: number) => (i: number) => race.world.entrants[i]?.position.sample.level === level;
     this.skids = (bridge ? [0, 1] : [0]).map((level) => new SkidMarks(renderer, onLevel(level)));
     this.cars = field.map(({ livery, model, human }) => new CarView(livery, model, human, theme.lamps !== undefined));
-    this.effects = new CarEffects(race, theme, full);
+    this.patches = new PatchView(race.world.track, race.world.patches);
+    this.effects = new CarEffects(race, theme, weather, full);
     this.previous = this.poses();
     const [ground, above] = this.levels;
     ground.addChild(...this.cars.map((c) => c.view));
-    const upper = bridge && this.skids[1] ? [bridge, this.skids[1].view, this.beams[1]] : [];
-    this.view.addChild((this.skids[0] as SkidMarks).view, this.beams[0], ground, ...upper, above, this.effects.view, sky);
+    const upper = bridge && this.skids[1] ? [bridge, this.patches.levels[1], this.skids[1].view, this.beams[1]] : [];
+    this.view.addChild(this.patches.levels[0], (this.skids[0] as SkidMarks).view, this.beams[0], ground, ...upper, above, this.effects.view, sky);
   }
 
   /** Call before each simulation step: rendering interpolates from here. */
@@ -70,6 +71,7 @@ export class RaceScene {
       headlight.visible = !out;
       if (headlight.parent !== this.beams[deck]) this.beams[deck].addChild(headlight);
     });
+    this.patches.update();
     const states = entrants.map((e) => e.car);
     for (const skids of this.skids) skids.update(states);
     if (!paused) this.effects.update(seconds);

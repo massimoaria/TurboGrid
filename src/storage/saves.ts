@@ -4,6 +4,7 @@ import { UPGRADE_IDS, WORKSHOP, type UpgradeId } from '../data/championship';
 import { DIFFICULTY_IDS } from '../data/difficulty';
 import { DRIVERS, MAX_PLAYERS } from '../data/drivers';
 import { CAR_COUNT, LAP_CHOICES } from '../data/race';
+import { WEATHER_CHOICES } from '../data/weather';
 import { isFinished, ROUNDS, type Championship, type Competitor, type HumanSetup } from '../sim/championship';
 import { readStore, writeStore, type Store } from './settings';
 
@@ -57,6 +58,9 @@ export function parseChampionship(value: unknown): Championship | null {
   const { difficulty, laps, workshop, results } = value;
   const seed = whole(value.seed, 0, 2 ** 32);
   if (seed === null || !isOneOf(DIFFICULTY_IDS, difficulty) || !isOneOf(LAP_CHOICES, laps) || typeof workshop !== 'boolean') return null;
+  // Missing in the games saved before the weather existed.
+  const weather = value.weather ?? 'typical';
+  if (!isOneOf(WEATHER_CHOICES, weather)) return null;
   if (!Array.isArray(value.competitors) || value.competitors.length !== CAR_COUNT) return null;
   const competitors = value.competitors.map(parseCompetitor).filter((c) => c !== null);
   if (competitors.length !== CAR_COUNT || new Set(competitors.map((c) => c.driver)).size !== CAR_COUNT) return null;
@@ -67,7 +71,7 @@ export function parseChampionship(value: unknown): Championship | null {
   const isOrder = (order: unknown): order is number[] =>
     Array.isArray(order) && order.length === CAR_COUNT && competitors.every((_, i) => order.includes(i));
   if (!results.every(isOrder)) return null;
-  const championship: Championship = { version: 1, seed, difficulty, laps, workshop, competitors, results };
+  const championship: Championship = { version: 1, seed, difficulty, laps, workshop, weather, competitors, results };
   return isFinished(championship) ? null : championship;
 }
 

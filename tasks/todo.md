@@ -104,9 +104,20 @@ Obiettivo: completare una gara di 5 giri contro 11 IA.
 - [x] Lint, build, 138 test, campionato provato nel browser fino alla premiazione
 - [x] Calo di potenza anche per gli umani (richiesta dell'utente)
 - [x] Ambienti delle otto piste rifatti (richiesta dell'utente, anticipo della fase 6)
-- [ ] **Stop: prova dell'utente**
+- [x] **Stop: prova dell'utente** (approvata)
 
 Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i risultati dalla 3 alla 7 inseriti direttamente; il campionato completo di 8 gare con ripresa è coperto dai test.
+
+## Fase 6: Aspetto e suono
+
+- [x] Particelle, fari, luci dei freni, ombre e carrozzerie
+- [x] Ambienti animati e gara dimostrativa dietro i menu
+- [x] Vibrazione dello schermo, dissolvenze, dettagli ridotti
+- [x] Suoni di pubblico, pioggia e menu
+- [x] Meteo a scelta o a sorpresa (richiesta dell'utente)
+- [x] Pozzanghere e lastre di ghiaccio che nascono in gara (richiesta dell'utente)
+- [x] Lint, build, test, prova nel browser, prestazioni
+- [ ] **Stop: prova dell'utente**
 
 ## Fasi successive
 
@@ -123,7 +134,9 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 
 `npm run sim` nasce in fase 2 anziché in fase 7: serve subito per provare l'IA su molte gare.
 
-## Dopo la fase 7 (facoltativo, richiesto dall'utente)
+## Dopo la fase 7 (obiettivo finale dell'utente)
+
+**Gioco in rete locale** (domanda dell'utente): conviene progettarlo insieme all'app desktop, che può ospitare la partita senza programmi aggiuntivi. Da approvare prima di iniziare.
 
 App desktop per **Windows x64** e **macOS ARM**, a partire dalla stessa build web. Da scegliere allora: Electron (stesso motore grafico ovunque, circa 100 MB o più) o Tauri (pochi MB, usa WebView2 / WebKit di sistema). Da valutare anche la firma digitale, senza la quale i due sistemi mostrano avvisi all'avvio. Fino ad allora: percorsi relativi nella build e nessuna dipendenza da un server.
 

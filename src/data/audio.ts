@@ -25,8 +25,10 @@ export const AUDIO = {
   playerImpact: 1.3,
   otherImpact: 0.6,
   /** Public in the stands: always, and when it cheers. */
-  crowd: 0.05,
+  crowd: 0.3,
   cheer: 0.3,
+  /** The heaviest rain. */
+  rain: 0.11,
   /** Clicks of the menus. */
   menu: 0.16,
   /** Impact speed, above the lightest contact, that gives the loudest hit (u/s). */

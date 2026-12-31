@@ -346,8 +346,10 @@ const stadium: Place = (site) => {
   for (const [x, y] of [[230, 300], [230, 850], [1690, 300], [1690, 850], [620, 380], [1290, 380], [1290, 780], [620, 780], [955, 200], [955, 960]] as const) {
     if (site.take({ x, y, w: 34, h: 14 })) b.floodlight(site, x, y);
   }
-  site.life.searchlight(230, 300, 0.3);
-  site.life.searchlight(1690, 300, Math.PI - 0.3);
+  if (site.dark) {
+    site.life.searchlight(230, 300, 0.3);
+    site.life.searchlight(1690, 300, Math.PI - 0.3);
+  }
   // Paddock on the left, square with the podium on the right
   ground.roundRect(436, 440, 210, 280, 10).fill(0x4a4d58).roundRect(1262, 440, 210, 280, 10).fill(0x4a4d58);
   for (let i = 0; i < 6; i++) {

@@ -1,13 +1,13 @@
 # Stato del progetto
 
-**Fase attuale:** 5 (Campionato), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 6 prima della conferma.
-Fasi 1, 2, 3 e 4 approvate dall'utente il 31/12/2026.
+**Fase attuale:** 6 (Aspetto e suono), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 7 prima della conferma.
+Fasi da 1 a 5 approvate dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
+Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
 Menu: su/giù e destra/sinistra (frecce, WASD o controller), Spazio, Invio o A/✕ conferma, Esc o B/○ indietro. M musica, N motore.
 In gara: Esc/Start pausa; in pausa o alla fine R/Y altra gara, Q/B menu. Da soli R/Y ricomincia sempre. T pannello di regolazione (solo in sviluppo).
 
-Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
+Simulatore: `npm run sim -- --difficulty all --races 20`, con `--weather` per il meteo. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
 ## Regolare la guida
 
@@ -72,17 +72,27 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 
 - **Ambienti delle piste** (anticipati dalla fase 6: per l'utente gli oggetti attorno al tracciato "non hanno alcun significato"): ogni tema è composto a mano in `render/scenery/places.ts`, con oggetti in `buildings.ts` e `nature.ts`. `site.ts` tiene la mappa dello spazio libero, così nulla finisce sulla pista. Tutto è disegnato una volta sola. Asfalto con grana, traiettoria gommata, caselle di griglia e gomme all'esterno delle curve.
 
+- **Fase 6, effetti** (`render/particles.ts`, `carEffects.ts`, valori in `data/effects.ts`): fumo, polvere, schizzi, scintille, scia del boost, coriandoli, da gruppi fissi di particelle riusate. Fari e luci dei freni. Vibrazione dello schermo e dettagli ridotti nelle opzioni.
+- **Ambienti vivi** (`render/scenery/life.ts`): pubblico, bandiere, barche, lava, funivia, uccelli, ombre di nuvole. Con i dettagli ridotti restano fermi; il meteo si muove sempre.
+- **Gara dimostrativa** dietro titolo e scelta della pista (`render/demo.ts`).
+- **Meteo** (richiesta dell'utente, `data/weather.ts`): agisce sulla `tuning` di ogni auto, così IA e aiuti si adattano da soli. "Tipico della pista" è il valore predefinito, per non togliere la notte a Neon City e Gran Finale. Con pioggia e neve queste due restano notturne; solo "sole" le porta di giorno.
+- **Pozzanghere e ghiaccio** (richiesta dell'utente, `sim/patches.ts`, valori in `PATCHES`): posizioni decise dal seed, comparsa legata alla parte di gara percorsa dal primo. L'IA cerca di evitarle (`patchCost`). L'utente ha scritto "lungo il traguardo": inteso come lungo tutta la pista, traguardo compreso.
+- **Suoni del pubblico, della pioggia e dei menu**: livelli in `data/audio.ts`.
+
 ## Problemi aperti
+
+- **Base più facile sul bagnato:** il principiante simulato, con gli aiuti, vince 5-8 gare su 8 su alcune piste con pioggia o neve (sull'asciutto 1 su 8). Da valutare con persone vere; in fase 7 si può alzare il passo dell'IA sul bagnato.
+- I record sul giro non distinguono il meteo: in pratica si battono solo sull'asciutto.
 
 - Bilanciamento auto a Pro, 400 gare: ogni modello vince fra il 13% e il 21%. Agli altri livelli non è stato misurato.
 - **Intermedio ancora duro** su Bosco Nero, Neon City e Vulcano: il giocatore occasionale simulato arriva 8°-10°. Porto Vecchio, Passo Alpino e Gran Finale non riprovati dopo la modifica.
 - Riassegnazione dei tasti non ancora presente: fase 7, con le altre opzioni.
 
-- L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Manca ancora il pubblico.
+- L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente, compresi pubblico, pioggia e menu.
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
 - Fra sole IA in campionato la pole vince circa il 30% delle gare (prima quasi il 60%). Il campione dipende poco dal talento del pilota: da rivedere in fase 7.
-- Con i nuovi ambienti: 8,3 ms per fotogramma (mediana), circa 10-11 ms nei casi peggiori, su questo Mac.
+- Su questo Mac con CPU rallentata 4 volte: mediana 8-9 ms per fotogramma, 95° percentile 11-12 ms, anche con pioggia forte e neve. La scheda grafica non è stata rallentata: resta da provare un portatile con grafica integrata.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.

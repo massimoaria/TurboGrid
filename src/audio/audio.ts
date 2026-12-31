@@ -3,6 +3,7 @@ import type { MenuAction } from '../core/lobby';
 import type { EngineId } from '../data/engines';
 import type { ImpactId } from '../data/impacts';
 import { MAX_PLAYERS } from '../data/drivers';
+import { WEATHER, type WeatherId } from '../data/weather';
 import { WORLD_WIDTH } from '../data/world';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
@@ -13,6 +14,7 @@ import { ImpactPlayer, impactStrength, TyreVoice } from './contactSounds';
 import { EngineVoice } from './engineSound';
 import { Music } from './music';
 import { createNoise } from './noise';
+import { Rain } from './rain';
 
 const panOf = (x: number): number => (x / WORLD_WIDTH) * 1.4 - 0.7;
 
@@ -36,6 +38,7 @@ export class GameAudio {
   /** Open in the menus too, where the race effects are silent. */
   private readonly preview: GainNode;
   private readonly crowd: Crowd;
+  private readonly rain: Rain;
   private lastLights = 0;
   /** Places of the players in the last frame: gaining one makes the public cheer. */
   private lastPlaces: number[] = [];
@@ -56,6 +59,7 @@ export class GameAudio {
     this.noise = createNoise(context);
     this.impacts = new ImpactPlayer(context, this.effects, impact);
     this.crowd = new Crowd(context, this.effects, this.noise);
+    this.rain = new Rain(context, this.effects, this.noise);
     this.music = new Music(context, this.musicBus);
     const voices = (count: number): { engine: EngineVoice; tyres: TyreVoice }[] =>
       Array.from({ length: count }, () => ({
@@ -89,7 +93,7 @@ export class GameAudio {
   }
 
   /** Call every frame. `race` is null in the menus. */
-  update(race: Race | null, paused: boolean): void {
+  update(race: Race | null, paused: boolean, weather: WeatherId): void {
     const now = this.context.currentTime;
     const quiet = paused || !race;
     // Squared, so each step sounds like the same change.
@@ -99,7 +103,8 @@ export class GameAudio {
     this.musicBus.gain.setTargetAtTime(music * (paused ? AUDIO.pausedMusic : 1), now, 0.1);
     if (music > 0) this.music.schedule();
     if (quiet) return;
-    this.updateCars(race);
+    this.rain.update(WEATHER[weather].rain);
+    this.updateCars(race, WEATHER[weather].squeal);
     this.updateCrowd(race);
     if (race.lights > this.lastLights) this.tone(440, 0.16, 0.25);
     this.lastLights = race.lights;
@@ -176,7 +181,7 @@ export class GameAudio {
     );
   }
 
-  private updateCars(race: Race): void {
+  private updateCars(race: Race, squeal: number): void {
     const { entrants, tuning } = race.world;
     const speed = (car: CarState): number => Math.hypot(car.vx, car.vy) / tuning.topSpeed;
     const load = (car: CarState): number => (car.braking ? 0.1 : car.boostLeft > 0 ? 1 : 0.7);
@@ -188,7 +193,7 @@ export class GameAudio {
       }
       const loose = car.surface === 'grass' || car.surface === 'gravel';
       voice.engine.update(speed(car) * tone, load(car), engine, panOf(car.x));
-      voice.tyres.update(squealAmount(car), loose ? Math.min(1, speed(car) * 2) : 0, tyres, panOf(car.x));
+      voice.tyres.update(squealAmount(car) * squeal, loose ? Math.min(1, speed(car) * 2) : 0, tyres, panOf(car.x));
     };
     // More players, softer engines: together they stay as loud as one.
     const share = 1 / Math.sqrt(Math.max(1, race.players.length));

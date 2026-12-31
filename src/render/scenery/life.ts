@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { ThemeId } from '../../data/tracks/types';
+import { WEATHER, type WeatherId } from '../../data/weather';
 import { HUD_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../../data/world';
 import { textures } from '../textures';
 import type { Point } from './site';
@@ -7,6 +8,8 @@ import type { Point } from './site';
 type Move = (time: number) => void;
 const random = (from: number, to: number): number => from + (to - from) * Math.random();
 const TAU = Math.PI * 2;
+/** Scatters numbers over 0..1. */
+const hash = (n: number): number => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
 
 /** What moves around a track. Decoration only: it knows nothing about the race. */
 export class Life {
@@ -14,25 +17,43 @@ export class Life {
   readonly ground = new Container();
   /** Above the cars: clouds, birds, snow. */
   readonly sky = new Container();
+  /** What the night darkens; the lights are apart. */
+  private readonly things = new Container();
   private readonly lights = new Container();
+  /** Birds, clouds and ash: left out with reduced details. The weather is not. */
+  private readonly air = new Container();
+  private readonly weather = new Container();
+  private readonly weatherMoves: Move[] = [];
   private readonly skyLights = new Container();
   private readonly moves: Move[] = [];
   private time = random(0, 100);
 
   constructor() {
     for (const layer of [this.lights, this.skyLights]) layer.blendMode = 'add';
-    this.ground.addChild(this.lights);
-    this.sky.addChild(this.skyLights);
+    this.ground.addChild(this.things, this.lights);
+    this.air.addChild(this.skyLights);
+    // Nothing falls on the bars beside the world.
+    const clip = new Graphics().rect(0, HUD_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT - HUD_HEIGHT).fill(0xffffff);
+    this.sky.addChild(this.air, this.weather, clip);
+    this.sky.mask = clip;
   }
 
-  update(seconds: number): void {
+  update(seconds: number, full: boolean): void {
     this.time += seconds;
-    for (const move of this.moves) move(this.time);
+    this.air.visible = full;
+    for (const move of this.weatherMoves) move(this.time);
+    if (full) for (const move of this.moves) move(this.time);
+  }
+
+  /** Under the same light as the ground, which has a veil over it. */
+  dim({ color, alpha }: { color: number; alpha: number }): void {
+    const mix = (shift: number): number => Math.round(255 * (1 - alpha) + ((color >> shift) & 255) * alpha) << shift;
+    this.things.tint = mix(16) | mix(8) | mix(0);
   }
 
   /** Adds anything that moves; `move` gets the time in seconds. */
   add(view: Container, move: Move): void {
-    this.ground.addChild(view);
+    this.things.addChild(view);
     this.moves.push(move);
   }
 
@@ -155,28 +176,27 @@ export class Life {
   }
 
   /** The weather and the animals of each place. */
-  fillSky(theme: ThemeId): void {
+  fillSky(theme: ThemeId, weather: WeatherId, dark: boolean): void {
+    const { rain, snow } = WEATHER[weather];
+    if (!dark) this.lights.alpha = 0.55;
+    if (rain > 0) this.rainfall(rain);
+    if (snow) this.snowfall(190, true);
+    const fair = rain === 0 && !snow && !dark;
     const clouds: Partial<Record<ThemeId, number>> = { desert: 2, harbour: 4, forest: 4, alpine: 4, tropical: 3 };
     const birds: Partial<Record<ThemeId, number>> = { harbour: 7, forest: 6, tropical: 5, desert: 3 };
     // Only the shadows of the clouds: the clouds themselves would hide the cars.
-    this.loop(clouds[theme] ?? 0, 95, textures().cloud, 0x000000, (sprite, t, seed) => {
+    this.loop(fair ? (clouds[theme] ?? 0) : 0, 95, textures().cloud, 0x000000, (sprite, t, seed) => {
       sprite.setSize(560, 340);
       sprite.position.set(-320 + t * (WORLD_WIDTH + 640), HUD_HEIGHT + 120 + ((seed * 977) % 1) * (WORLD_HEIGHT - 260));
       sprite.alpha = 0.15;
     });
-    this.loop(birds[theme] ?? 0, 34, textures().bird, theme === 'harbour' || theme === 'tropical' ? 0xffffff : 0x20242b, (sprite, t, seed) => {
+    this.loop(fair ? (birds[theme] ?? 0) : 0, 34, textures().bird, theme === 'harbour' || theme === 'tropical' ? 0xffffff : 0x20242b, (sprite, t, seed) => {
       const [y, dip] = [HUD_HEIGHT + 60 + ((seed * 613) % 1) * 820, Math.sin(t * 9 + seed)];
       sprite.position.set(-40 + t * (WORLD_WIDTH + 80), y + dip * 60);
       sprite.setSize(17, 9 * (0.35 + 0.65 * Math.abs(Math.sin(t * 34 * 5 + seed))));
       sprite.alpha = 0.85;
     });
-    if (theme === 'alpine') {
-      this.loop(110, 11, textures().dot, 0xffffff, (sprite, t, seed) => {
-        sprite.position.set((((seed * 7919) % 1) * (WORLD_WIDTH + 300) + t * 160) - 200 + 14 * Math.sin(t * 12 + seed), HUD_HEIGHT + t * (WORLD_HEIGHT - HUD_HEIGHT));
-        sprite.setSize(2.5 + 2.5 * ((seed * 31) % 1));
-        sprite.alpha = 0.85;
-      });
-    }
+    if (theme === 'alpine' && rain === 0 && !snow) this.snowfall(110, false);
     if (theme === 'volcano') {
       this.loop(46, 13, textures().dot, 0xff8a3a, (sprite, t, seed) => {
         sprite.position.set(((seed * 7919) % 1) * WORLD_WIDTH + 40 * Math.sin(t * 8 + seed), WORLD_HEIGHT - t * (WORLD_HEIGHT - HUD_HEIGHT));
@@ -186,17 +206,49 @@ export class Life {
     }
   }
 
+  private rainfall(rain: number): void {
+    const [slant, height] = [0.22, WORLD_HEIGHT - HUD_HEIGHT];
+    this.loop(Math.round(90 + 190 * rain), 0.75, textures().square, 0xd4e6f6, (sprite, t, seed) => {
+      sprite.setSize(1.5, 20 + 16 * rain);
+      sprite.rotation = slant;
+      sprite.position.set(((seed * 7919) % 1) * (WORLD_WIDTH + height * slant) - t * height * slant, HUD_HEIGHT + t * height);
+      sprite.alpha = 0.2 + 0.12 * rain;
+    }, this.weather);
+    // Drops hitting the ground, each time in another place
+    for (let i = 0; i < 60 * rain; i++) {
+      const ring = this.sprite(textures().ring, 0, 0, 1, 1, 0xe2f0fb, this.weather);
+      const phase = random(0, 1);
+      this.weatherMoves.push((time) => {
+        const turn = time / 0.55 + phase;
+        const [n, t] = [Math.floor(turn), turn % 1];
+        ring.position.set(hash(n * 31 + i) * WORLD_WIDTH, HUD_HEIGHT + hash(n * 17 + i * 7.3) * height);
+        ring.setSize(2 + 9 * t, 1.5 + 6 * t);
+        ring.alpha = 0.45 * (1 - t);
+      });
+    }
+  }
+
+  /** Flakes; as part of the race weather, or only to dress the scene. */
+  private snowfall(count: number, weather: boolean): void {
+    this.loop(count, weather ? 8 : 11, textures().dot, 0xffffff, (sprite, t, seed) => {
+      sprite.position.set((((seed * 7919) % 1) * (WORLD_WIDTH + 300) + t * 160) - 200 + 14 * Math.sin(t * 12 + seed), HUD_HEIGHT + t * (WORLD_HEIGHT - HUD_HEIGHT));
+      sprite.setSize(2.5 + 2.5 * ((seed * 31) % 1));
+      sprite.alpha = 0.85;
+    }, weather ? this.weather : this.air);
+  }
+
   /** Sprites repeating the same path at different moments: `t` runs from 0 to 1 in `period` seconds. */
-  private loop(count: number, period: number, texture: Texture, color: number, place: (sprite: Sprite, t: number, seed: number) => void, layer = this.sky): void {
+  private loop(count: number, period: number, texture: Texture, color: number, place: (sprite: Sprite, t: number, seed: number) => void, layer = this.air): void {
+    const moves = layer === this.weather ? this.weatherMoves : this.moves;
     for (let i = 0; i < count; i++) {
       const sprite = this.sprite(texture, 0, 0, 1, 1, color, layer);
       const seed = random(0, 10);
       const own = period * random(0.85, 1.2);
-      this.moves.push((time) => place(sprite, (time / own + i / count) % 1, seed));
+      moves.push((time) => place(sprite, (time / own + i / count) % 1, seed));
     }
   }
 
-  private sprite(texture: Texture, x: number, y: number, w: number, h: number, tint: number, layer = this.ground): Sprite {
+  private sprite(texture: Texture, x: number, y: number, w: number, h: number, tint: number, layer = this.things): Sprite {
     const sprite = new Sprite({ texture, anchor: 0.5, tint });
     sprite.setSize(w, h);
     sprite.position.set(x, y);

@@ -1,6 +1,7 @@
 import type { MenuAction } from '../core/lobby';
 import type { EngineId } from '../data/engines';
 import type { ImpactId } from '../data/impacts';
+import type { WeatherId } from '../data/weather';
 import type { Race, RaceEvent } from '../sim/race';
 import { GameAudio, type Volumes } from './audio';
 
@@ -49,8 +50,8 @@ export class AudioPlayer {
     if (this.context?.state === 'running') this.audio?.onMenu(action);
   }
 
-  update(race: Race | null, paused: boolean): void {
-    if (this.context?.state === 'running') this.audio?.update(race, paused);
+  update(race: Race | null, paused: boolean, weather: WeatherId): void {
+    if (this.context?.state === 'running') this.audio?.update(race, paused, weather);
   }
 
   onEvent(event: RaceEvent, race: Race): void {

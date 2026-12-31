@@ -5,6 +5,7 @@ import type { DifficultyId } from '../data/difficulty';
 import { DRIVERS } from '../data/drivers';
 import { CAR_COUNT } from '../data/race';
 import { TRACKS } from '../data/tracks';
+import { resolveWeather, type WeatherChoice, type WeatherId } from '../data/weather';
 import { shuffle } from './math';
 
 export interface HumanSetup {
@@ -36,6 +37,7 @@ export interface Championship {
   difficulty: DifficultyId;
   laps: number;
   workshop: boolean;
+  weather: WeatherChoice;
   /** Humans first, then the AI. */
   competitors: Competitor[];
   /** For each race run, the competitors from first to last. */
@@ -45,10 +47,10 @@ export interface Championship {
 export const ROUNDS = TRACKS.length;
 
 export function createChampionship(
-  options: Pick<Championship, 'seed' | 'difficulty' | 'laps' | 'workshop'>,
+  options: Pick<Championship, 'seed' | 'difficulty' | 'laps' | 'workshop' | 'weather'>,
   humans: readonly HumanSetup[],
 ): Championship {
-  const { seed, difficulty, laps, workshop } = options;
+  const { seed, difficulty, laps, workshop, weather } = options;
   const rng = createRng(seed);
   const fresh = { money: 0, extraBoost: 0 };
   const free = DRIVERS.map((_, i) => i).filter((i) => humans.every((h) => h.color !== i));
@@ -60,6 +62,7 @@ export function createChampionship(
     difficulty,
     laps,
     workshop,
+    weather,
     competitors: [
       ...humans.map((human): Competitor => ({ ...fresh, driver: human.color, human: { ...human }, car: human.car, talent: 0, upgrades: noUpgrades() })),
       ...drivers.map((driver, i): Competitor => ({ ...fresh, driver, human: null, car: models[i] as CarId, talent: rng(), upgrades: noUpgrades() })),
@@ -75,6 +78,14 @@ export const isFinished = ({ results }: Championship): boolean => results.length
 /** Track of the next race; the last one when the championship is over. */
 export function nextTrack({ results }: Championship): string {
   return (TRACKS[Math.min(results.length, ROUNDS - 1)] as (typeof TRACKS)[number]).id;
+}
+
+/** Weather of the next race. Drawn from the seed: loading a saved game does not change it. */
+export function nextWeather({ weather, seed, results }: Championship): WeatherId {
+  const round = Math.min(results.length, ROUNDS - 1);
+  const rng = createRng((seed ^ 0x2545f491) + round * 7919);
+  rng();
+  return resolveWeather(weather, (TRACKS[round] as (typeof TRACKS)[number]).theme, rng());
 }
 
 export function pointsFor(place: number): number {

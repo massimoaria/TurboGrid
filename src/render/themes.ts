@@ -1,4 +1,6 @@
 import type { ThemeId } from '../data/tracks/types';
+import { isDark, WEATHER, type WeatherId } from '../data/weather';
+import { shade } from './scenery/draw';
 
 /** Colours of a track. What stands around it is in `scenery/places.ts`. */
 export interface Theme {
@@ -57,3 +59,46 @@ export const THEMES: Record<ThemeId, Theme> = {
     lamps: [0xfff3c4],
   },
 };
+
+/** The night tracks by day. */
+const BY_DAY: Partial<Record<ThemeId, Partial<Theme>>> = {
+  neon: {
+    ground: 0x8d929c, dust: 0xb9bcc4, apron: 0x7b808b, groundDark: 0x7d828d, groundLight: 0xa3a8b1, asphalt: 0x474a54, racingLine: 0x2f313a,
+    edge: 0xf4f6fa, curbB: 0xf2f3f7, gravel: 0x8a8f99,
+  },
+  stadium: {
+    ground: 0x5a9a4c, dust: 0xa39a6b, apron: 0x7f9a72, groundDark: 0x4b863f, groundLight: 0x6fb05f, asphalt: 0x484a52, racingLine: 0x2f3138,
+    curbB: 0xf6f3ec, gravel: 0xa3976f,
+  },
+};
+
+/** What lies over the ground and everything on it, but not over the lights. */
+export interface Veil {
+  color: number;
+  alpha: number;
+}
+
+/** Colours of a track in a given weather. Lamps are lit only when it is dark. */
+export function themeFor(id: ThemeId, weather: WeatherId): Theme & { veil: Veil | null } {
+  const { rain, snow } = WEATHER[weather];
+  const dark = isDark(weather, id);
+  const base = THEMES[id];
+  const { lamps = [0xfff3c4], ...colors } = dark ? base : { ...base, ...BY_DAY[id] };
+  const theme: Theme = { ...colors, ...(dark && { lamps }) };
+  if (rain > 0) {
+    theme.asphalt = shade(theme.asphalt, -0.3 * rain);
+    theme.racingLine = shade(theme.racingLine, -0.3 * rain);
+  }
+  if (snow) {
+    Object.assign(theme, { dust: 0xffffff, edge: 0xffd84d, asphalt: dark ? 0x626c7c : 0x8a95a3, racingLine: dark ? 0x3d4452 : 0x59626f });
+    if (!dark) Object.assign(theme, { ground: 0xe6edf2, groundDark: 0xc6d3dd, groundLight: 0xf8fbfd, apron: 0xc3cfd8 });
+  }
+  return { ...theme, veil: veilFor(dark && !base.lamps, rain, snow, dark) };
+}
+
+function veilFor(nightfall: boolean, rain: number, snow: boolean, dark: boolean): Veil | null {
+  if (nightfall) return { color: 0x070d2a, alpha: 0.6 };
+  if (snow) return { color: dark ? 0xaebfe0 : 0xf2f7fb, alpha: dark ? 0.22 : 0.42 };
+  if (rain > 0) return { color: 0x1c2938, alpha: dark ? 0.12 : 0.14 + 0.2 * rain };
+  return null;
+}

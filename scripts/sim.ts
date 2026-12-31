@@ -6,6 +6,8 @@ import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from '../src/data/dif
 import { boostChargesFor, DEFAULT_LAPS } from '../src/data/race';
 import { TRACKS } from '../src/data/tracks';
 import { DEFAULT_TUNING } from '../src/data/tuning';
+import { underWeather, WEATHER_IDS, type WeatherId } from '../src/data/weather';
+import { planPatches } from '../src/sim/patches';
 import { Race } from '../src/sim/race';
 import { buildTrack } from '../src/sim/track';
 
@@ -15,6 +17,7 @@ const { values } = parseArgs({
     difficulty: { type: 'string', default: 'pro' },
     races: { type: 'string', default: '20' },
     laps: { type: 'string', default: String(DEFAULT_LAPS) },
+    weather: { type: 'string', default: 'sun' },
     seed: { type: 'string', default: '1' },
     out: { type: 'string', default: 'results.csv' },
   },
@@ -22,15 +25,17 @@ const { values } = parseArgs({
 
 const tracks = TRACKS.filter((t) => values.track === 'all' || t.id === values.track);
 const difficulties = DIFFICULTY_IDS.filter((d) => values.difficulty === 'all' || d === values.difficulty);
-if (tracks.length === 0 || difficulties.length === 0) {
+const weather = WEATHER_IDS.find((w) => w === values.weather);
+if (tracks.length === 0 || difficulties.length === 0 || !weather) {
   console.error(`Tracks: all, ${TRACKS.map((t) => t.id).join(', ')}`);
   console.error(`Difficulties: all, ${DIFFICULTY_IDS.join(', ')}`);
+  console.error(`Weather: ${WEATHER_IDS.join(', ')}`);
   process.exit(1);
 }
 
 const laps = Number(values.laps);
-const tuning = { ...DEFAULT_TUNING, boostCharges: boostChargesFor(laps, DEFAULT_TUNING.boostCharges) };
-const rows = ['race_id,seed,track,difficulty,driver,car,grid,finish,best_lap,total_time,collisions,resets'];
+const tuning = { ...underWeather(DEFAULT_TUNING, weather as WeatherId), boostCharges: boostChargesFor(laps, DEFAULT_TUNING.boostCharges) };
+const rows = ['race_id,seed,track,difficulty,driver,car,grid,finish,best_lap,total_time,collisions,resets,weather'];
 let raceId = 0;
 for (const def of tracks) {
   const track = buildTrack(def);
@@ -42,7 +47,7 @@ for (const def of tracks) {
       const seed = Number(values.seed) + r + 1000 * TRACKS.indexOf(def);
       raceId++;
       const field = createField({ track, lines, difficulty: DIFFICULTIES[difficulty as DifficultyId], seed, humans: [], laps });
-      const race = new Race(track, tuning, field, laps);
+      const race = new Race(track, tuning, field, laps, 0, planPatches(track, weather as WeatherId, seed));
       while (race.phase !== 'over') race.step();
       race.standings.forEach((car, place) => {
         const { lap, collisions, resets } = race.world.entrants[car]!;
@@ -50,7 +55,7 @@ for (const def of tracks) {
         rows.push(
           [
             raceId, seed, track.id, difficulty, field[car]!.livery.code, field[car]!.model, car + 1, place + 1,
-            lap.best?.toFixed(3) ?? '', time?.toFixed(3) ?? '', collisions, resets,
+            lap.best?.toFixed(3) ?? '', time?.toFixed(3) ?? '', collisions, resets, weather,
           ].join(','),
         );
         total.cars++;

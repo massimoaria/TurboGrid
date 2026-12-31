@@ -8,7 +8,7 @@ import { CarView } from '../../render/carView';
 import { centred } from '../../render/overlays';
 import { createText } from '../../render/text';
 import { createCar } from '../../sim/car';
-import { nextTrack, pointsFor, pointsOf, ROUNDS, standings, type Championship, type Competitor } from '../../sim/championship';
+import { nextTrack, nextWeather, pointsFor, pointsOf, ROUNDS, standings, type Championship, type Competitor } from '../../sim/championship';
 import type { Track } from '../../sim/track';
 import { SLOTS, type SavedGame, type Saves, type SlotId } from '../../storage/saves';
 import type { Settings } from '../../storage/settings';
@@ -41,10 +41,10 @@ export function createChampionshipSetup(settings: Settings, go: { next: () => vo
     ],
     900,
   );
-  list.view.position.set(CENTRE - 450, 230);
+  list.view.position.set(CENTRE - 450, 190);
   view.addChild(list.view);
   (['championshipText1', 'championshipText2', 'championshipText3', 'championshipText4'] as const).forEach((key, i) =>
-    view.addChild(centred(t(key), 660 + i * 48, 25, COLOR.muted)),
+    view.addChild(centred(t(key), 680 + i * 48, 25, COLOR.muted)),
   );
   return {
     view,
@@ -110,15 +110,17 @@ export function createPaddock(
   if (track) drawMap(map, track, 0.3);
   map.position.set(1202, 252);
   const heading = createText(`${t('round')} ${round + 1} ${t('of')} ${ROUNDS}: ${t(next as TextKey)}`, 1490, 212, 32, COLOR.text, '800');
-  const text = createText(t(`${next}Text` as TextKey), 1490, 606, 22, COLOR.muted);
+  const text = createText(t(`${next}Text` as TextKey), 1490, 592, 22, COLOR.muted);
+  const forecast = createText(`${t('weather')}: ${t(nextWeather(championship))}`, 1490, 622, 24, COLOR.accent, '800');
   const note = createText(t('autoSaved'), 1490, 990, 18, COLOR.muted);
-  for (const node of [heading, text, note]) node.anchor.set(0.5);
+  for (const node of [heading, text, forecast, note]) node.anchor.set(0.5);
   view.addChild(
     createTable(championship, 110, 170),
     new Graphics().roundRect(1170, 170, 640, 474, 14).fill(PANEL),
     map,
     heading,
     text,
+    forecast,
     note,
     list.view,
   );

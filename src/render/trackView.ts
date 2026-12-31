@@ -1,11 +1,12 @@
 import { BlurFilter, Container, Graphics } from 'pixi.js';
 import { createRng } from '../core/rng';
 import { CAR_COUNT, GRID } from '../data/race';
+import { isDark, WEATHER, type WeatherId } from '../data/weather';
 import { CURB_WIDTH, WALL_THICKNESS, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import { pointAt, sampleAt, type Track, type TrackSample } from '../sim/track';
 import { PLACES } from './scenery/places';
 import { Site } from './scenery/site';
-import { THEMES, type Theme } from './themes';
+import { themeFor, type Theme } from './themes';
 
 /** Samples per curb block. */
 const CURB_BLOCK = 2;
@@ -205,6 +206,27 @@ function drawTyres(site: Site, track: Track, theme: Theme): void {
   });
 }
 
+/** The night on the road, walls included: lighter than around it, because the road must be read. */
+function coverRoad(g: Graphics, run: readonly TrackSample[], { color, alpha }: { color: number; alpha: number }): void {
+  g.poly(band(run, (s) => -s.wallLeft - WALL_THICKNESS, (s) => s.wallRight + WALL_THICKNESS)).fill({ color, alpha: alpha * 0.6 });
+}
+
+/** Reflections of the wet road, or snow and ice left on it. The grip is the same everywhere: these are only looks. */
+function drawConditions(g: Graphics, run: readonly TrackSample[], weather: WeatherId, rng: () => number): void {
+  const { rain, snow } = WEATHER[weather];
+  if (run.length === 0 || (rain === 0 && !snow)) return;
+  const count = run.length * (snow ? 1.6 : 1.1 * rain);
+  for (let i = 0; i < count; i++) {
+    const s = run[Math.floor(rng() * run.length)] as TrackSample;
+    const lateral = (rng() * 2 - 1) * (s.halfWidth - 12);
+    const [x, y] = edge(s, lateral);
+    const [long, wide] = [8 + rng() * 22, 1.5 + rng() * 3.5];
+    const at = (along: number, side: number): [number, number] => [x + s.tx * along - s.ty * side, y + s.ty * along + s.tx * side];
+    g.poly([...at(-long, 0), ...at(-long * 0.4, -wide), ...at(long * 0.5, -wide * 0.8), ...at(long, 0), ...at(long * 0.3, wide), ...at(-long * 0.6, wide * 0.7)])
+      .fill(snow ? { color: 0xffffff, alpha: 0.1 + 0.3 * (Math.abs(lateral) / s.halfWidth) } : { color: 0xbfdcf2, alpha: 0.1 });
+  }
+}
+
 /** Draws once and keeps the result as a texture. */
 function bake(...layers: Container[]): Container {
   const view = new Container();
@@ -219,21 +241,24 @@ function bake(...layers: Container[]): Container {
 }
 
 export interface TrackView {
+  weather: WeatherId;
+  theme: Theme;
   ground: Container;
   /** Drawn above the cars that pass below it. */
   bridge: Container | null;
   /** Above all the cars: clouds, birds, snow. */
   sky: Container;
-  /** Moves what is alive around the track. */
-  update(seconds: number): void;
+  /** Moves the weather and, with full details, what is alive around the track. */
+  update(seconds: number, full: boolean): void;
   destroy(): void;
 }
 
 /** Static background, and the bridge if the track has one. */
-export function createTrackView(track: Track): TrackView {
-  const theme = THEMES[track.theme];
+export function createTrackView(track: Track, weather: WeatherId): TrackView {
+  const theme = themeFor(track.theme, weather);
+  const dark = isDark(weather, track.theme);
   const rng = createRng(1);
-  const site = new Site(track, rng);
+  const site = new Site(track, rng, dark);
   drawGround(site.ground, theme, rng);
   PLACES[track.theme](site);
   drawTyres(site, track, theme);
@@ -248,6 +273,9 @@ export function createTrackView(track: Track): TrackView {
   site.glow.blendMode = 'add';
   site.glow.filters = [new BlurFilter({ strength: 9, quality: 4, clipToViewport: false })];
 
+  // By day the lights hardly show.
+  site.glow.alpha = dark ? 1 : 0.35;
+
   const g = new Graphics();
   const [deck] = runs(track.samples, (s) => s.level > 0);
   // The part under the bridge is drawn last, or the ground of the ramps would cover it.
@@ -255,20 +283,33 @@ export function createTrackView(track: Track): TrackView {
     drawRoad(g, deck, theme, rng);
     for (const run of runs(track.samples, (s) => s.level === 0)) drawRoad(g, run, theme, rng);
   } else drawRoad(g, loop, theme, rng);
+  drawConditions(g, track.samples.filter((s) => s.level === 0), weather, rng);
   drawGrid(g, track);
   drawStartLine(g, track);
-  if (theme.lamps) drawLamps(g, track.samples, theme.lamps);
-  const ground = bake(site.ground, site.shadow, site.props, site.glow, g);
+  // Night, rain or snow cover the surroundings and, less, the road. The lamps stay above.
+  const { veil } = theme;
+  const [cover, roadCover, lamps] = [new Graphics(), new Graphics(), new Graphics()];
+  if (veil) {
+    cover.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(veil);
+    if (dark && !WEATHER[weather].snow) coverRoad(roadCover, loop, veil);
+  }
+  if (theme.lamps) drawLamps(lamps, track.samples, theme.lamps);
+  const ground = bake(site.ground, site.shadow, site.props, cover, site.glow, g, roadCover, lamps);
   const view = (bridge: Container | null): TrackView => {
     const { life } = site;
-    life.fillSky(track.theme);
+    life.fillSky(track.theme, weather, dark);
+    if (veil) life.dim(veil);
+    // Everything takes its place, even if it will never move.
+    life.update(0, true);
     const whole = new Container();
     whole.addChild(ground, life.ground);
     return {
       ground: whole,
+      weather,
+      theme,
       bridge,
       sky: life.sky,
-      update: (seconds) => life.update(seconds),
+      update: (seconds, full) => life.update(seconds, full),
       destroy: () => {
         for (const part of [whole, bridge, life.sky]) part?.destroy({ children: true });
       },
@@ -281,5 +322,7 @@ export function createTrackView(track: Track): TrackView {
   const height = (s: TrackSample): number => 16 * Math.sin((Math.PI * deck.indexOf(s)) / (deck.length - 1));
   b.poly(band(deck, (s) => -s.wallLeft, (s) => s.wallRight + WALL_THICKNESS + height(s))).fill({ color: SHADOW, alpha: 0.35 });
   drawRoad(b, deck, theme, rng);
+  drawConditions(b, deck, weather, rng);
+  if (veil && dark && !WEATHER[weather].snow) coverRoad(b, deck, veil);
   return view(bake(b));
 }

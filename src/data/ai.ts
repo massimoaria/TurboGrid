@@ -18,6 +18,8 @@ export const AI = {
   /** Stretch over which a driver weighs an overtaking move (u), and cost of moving sideways (s/u). */
   passHorizon: 700,
   laneChangeCost: 0.0008,
+  /** What driving over a puddle or ice seems to cost, compared with other lanes (s). */
+  patchCost: 0.25,
   /** Lateral distance needed to pass another car (u). */
   passClearance: 25,
   /** Bumper-to-bumper distance: centre to centre (u). */

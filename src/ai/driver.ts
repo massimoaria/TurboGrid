@@ -137,6 +137,13 @@ export function createAiDriver(options: AiOptions): Controller {
           cost += 6;
         }
       }
+      for (const patch of race.world.patches) {
+        if (patch.grown === 0) continue;
+        const gap = wrapDistance(patch.progress - progress, track.length);
+        if (gap < 0 || gap > range) continue;
+        const aside = Math.abs(patch.lateral - lateralAt(patch.progress, lane));
+        if (aside < patch.size * patch.grown + 6) cost += AI.patchCost;
+      }
       if (cost < bestCost) {
         bestCost = cost;
         best = lane;

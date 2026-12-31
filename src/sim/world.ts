@@ -6,6 +6,7 @@ import { createCar, IDLE, stepCar, type CarState, type Command } from './car';
 import { collideCars, collideWalls } from './collisions';
 import { createLapState, stepLap, type LapState } from './laps';
 import { clamp, wrapDistance } from './math';
+import { patchAt, type Patch } from './patches';
 import { locate, pointAt, sampleAt, type Track, type TrackPosition } from './track';
 
 export type SimEvent =
@@ -45,6 +46,8 @@ export class World {
     readonly tuning: Tuning,
     /** Models in grid order, or just how many standard cars. */
     cars: number | readonly CarSpec[],
+    /** Puddles or ice, present and to come. */
+    readonly patches: readonly Patch[] = [],
   ) {
     this.models = typeof cars === 'number' ? Array.from({ length: cars }, () => CARS.lince) : cars;
     this.models.forEach((stats, slot) => this.entrants.push(this.createOnGrid(slot, tuningFor(tuning, stats))));
@@ -149,8 +152,8 @@ export class World {
   private updatePosition(entrant: Entrant, i: number, events: SimEvent[]): void {
     const { car, lap } = entrant;
     entrant.position = locate(this.track, car.x, car.y, entrant.position.progress);
-    const { progress, surface, sample } = entrant.position;
-    car.surface = surface;
+    const { progress, lateral, surface, sample } = entrant.position;
+    car.surface = patchAt(this.patches, this.track, progress, lateral)?.surface ?? surface;
     if (stepLap(lap, progress, this.track.length, SIM_DT) && lap.last !== null) {
       events.push({ type: 'lap', car: i, time: lap.last, best: lap.last === lap.best });
     }

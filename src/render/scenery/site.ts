@@ -30,7 +30,7 @@ export class Site {
   readonly life = new Life();
   private readonly cells = new Uint8Array(COLS * ROWS);
 
-  constructor(track: Track, readonly rng: Rng) {
+  constructor(track: Track, readonly rng: Rng, readonly dark: boolean) {
     this.cells.fill(TAKEN, 0, COLS * Math.floor(HUD_HEIGHT / CELL));
     for (const s of track.samples) {
       const reach = Math.max(s.wallLeft, s.wallRight) + WALL_THICKNESS + VERGE;

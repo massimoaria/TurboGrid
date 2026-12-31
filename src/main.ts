@@ -10,6 +10,7 @@ import { ENGINE_IDS } from './data/engines';
 import { boostChargesFor, START } from './data/race';
 import { TRACKS } from './data/tracks';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
+import { resolveWeather, underWeather, type WeatherId } from './data/weather';
 import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
 import { setLanguage } from './i18n';
 import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
@@ -19,7 +20,8 @@ import { Demo } from './render/demo';
 import { RaceView } from './render/raceView';
 import { createTrackView, type TrackView } from './render/trackView';
 import type { Command } from './sim/car';
-import { createChampionship, gridOf, gridOrder, isFinished, nextTrack, pointsFor, recordRace, type Championship } from './sim/championship';
+import { createChampionship, gridOf, gridOrder, isFinished, nextTrack, nextWeather, pointsFor, recordRace, type Championship } from './sim/championship';
+import { planPatches } from './sim/patches';
 import { Race, type RaceEvent } from './sim/race';
 import { buildTrack, type Track } from './sim/track';
 import { Records } from './storage/records';
@@ -81,6 +83,8 @@ async function start(): Promise<void> {
   let inGarage = false;
   /** The chosen track, drawn behind races and menus. */
   let scenery: { id: string; view: TrackView } | null = null;
+  /** Luck of the next single race, for the weather by surprise: what the menus show is what will be raced. */
+  let luck = Math.random();
   /** The race going on behind the main menus. */
   let demo: Demo | null = null;
   /** Player (from 0) whose controller went missing during the race. */
@@ -91,10 +95,12 @@ async function start(): Promise<void> {
 
   function showTrack(): TrackView {
     const id = championship ? nextTrack(championship) : settings.track;
-    if (scenery?.id === id) return scenery.view;
+    const track = tracks.get(id) as Track;
+    const weather: WeatherId = championship ? nextWeather(championship) : resolveWeather(settings.weather, track.theme, luck);
+    if (scenery?.id === id && scenery.view.weather === weather) return scenery.view;
     stopDemo();
     scenery?.view.destroy();
-    const view = createTrackView(tracks.get(id) as Track);
+    const view = createTrackView(track, weather);
     scenery = { id, view };
     scene.addChildAt(view.ground, 0);
     return view;
@@ -109,6 +115,11 @@ async function start(): Promise<void> {
     demo?.destroy();
     demo = null;
   }
+  /** Another track or weather: the surprise changes too. */
+  const raceChanged = (): void => {
+    luck = Math.random();
+    startDemo();
+  };
   function startDemo(): void {
     const view = showTrack();
     if (demo || !settings.fullDetail) return;
@@ -149,7 +160,7 @@ async function start(): Promise<void> {
   };
   const openRecords = (): void => open(() => createRecordsScreen(tracks, records, openTitle));
   const openSetup = (): void =>
-    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: startDemo }), true);
+    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: raceChanged }), true);
   const garage = (start: () => void, back: () => void): void => {
     open(() => createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start, back }));
     inGarage = true;
@@ -270,7 +281,7 @@ async function start(): Promise<void> {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const extraHold = Math.random() * START.extraHold;
     const field = createField({ track, lines, difficulty, laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
-    const race = new Race(track, tuning, field, laps, extraHold);
+    const race = new Race(track, underWeather(tuning, ground.weather), field, laps, extraHold, planPatches(track, ground.weather, seed));
     current = { race, view: new RaceView(race, field, settings, app.renderer, ground, championship && pointsFor) };
     scene.addChild(current.view.view);
     overFor = 0;
@@ -320,12 +331,17 @@ async function start(): Promise<void> {
   const canLeave = (): boolean => current !== null && (paused || current.race.phase === 'over');
   const restart = (): void => {
     if (championship) return;
-    if (canLeave() || (current && lobby.players.length === 1)) startRace();
+    if (canLeave() || (current && lobby.players.length === 1)) {
+      luck = Math.random();
+      startRace();
+    }
   };
   const leave = (): void => {
     if (!canLeave()) return;
-    if (!championship) openSetup();
-    else if (isFinished(championship)) {
+    if (!championship) {
+      luck = Math.random();
+      openSetup();
+    } else if (isFinished(championship)) {
       const finished = championship;
       open(() => createAwards(finished, openTitle));
     } else openPaddock();
@@ -408,16 +424,21 @@ async function start(): Promise<void> {
       fit(settings.shake && !paused ? current.view.shake : undefined);
     }
     demo?.update(seconds);
-    if (scenery && settings.fullDetail && !paused) scenery.view.update(seconds);
+    if (scenery && !paused) scenery.view.update(seconds, settings.fullDetail);
     screen?.update?.();
     curtain.alpha = Math.max(0, curtain.alpha - seconds / 0.3);
     curtain.visible = curtain.alpha > 0;
-    audio.update(current?.race ?? null, paused);
+    audio.update(current?.race ?? null, paused, scenery?.view.weather ?? 'sun');
   });
 
   if (import.meta.env.DEV) {
     const { createTuningPanel } = await import('./ui/tuningPanel');
-    keyboard.onPress('KeyT', createTuningPanel(tuning, () => current?.race.world.retune()));
+    const retune = (): void => {
+      if (!current) return;
+      Object.assign(current.race.world.tuning, underWeather(tuning, scenery?.view.weather ?? 'sun'));
+      current.race.world.retune();
+    };
+    keyboard.onPress('KeyT', createTuningPanel(tuning, retune));
     // For inspection from the browser console.
     Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby, settings, saves, championship: () => championship } });
   }

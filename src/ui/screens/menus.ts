@@ -7,6 +7,7 @@ import { ENGINE_IDS } from '../../data/engines';
 import { IMPACT_IDS } from '../../data/impacts';
 import { LAP_CHOICES } from '../../data/race';
 import { TRACKS } from '../../data/tracks';
+import { WEATHER_CHOICES } from '../../data/weather';
 import { DEFAULT_TUNING } from '../../data/tuning';
 import { WORLD_WIDTH } from '../../data/world';
 import { t, type TextKey } from '../../i18n';
@@ -58,8 +59,8 @@ export function createTitleScreen(go: { race: () => void; championship: () => vo
   };
 }
 
-/** Difficulty and length: the same for single races and championships. */
-export function raceRows(settings: Settings, confirm: () => void): MenuRow[] {
+/** Difficulty, length and weather: the same for single races and championships. */
+export function raceRows(settings: Settings, confirm: () => void, weatherChanged: () => void = () => undefined): MenuRow[] {
   return [
     {
       label: t('difficulty'),
@@ -79,6 +80,15 @@ export function raceRows(settings: Settings, confirm: () => void): MenuRow[] {
       change: (step) => (settings.laps = nextOf(LAP_CHOICES, settings.laps, step)),
       confirm,
     },
+    {
+      label: t('weather'),
+      value: () => t(settings.weather),
+      change: (step) => {
+        settings.weather = nextOf(WEATHER_CHOICES, settings.weather, step);
+        weatherChanged();
+      },
+      confirm,
+    },
   ];
 }
 
@@ -86,7 +96,7 @@ export function createSetupScreen(
   settings: Settings,
   tracks: ReadonlyMap<string, Track>,
   records: Records,
-  go: { next: () => void; back: () => void; trackChanged: () => void },
+  go: { next: () => void; back: () => void; /** Track or weather. */ trackChanged: () => void },
 ): Screen {
   const view = createPage(t('raceSetup'), undefined, 0.68);
   const ids = TRACKS.map((track) => track.id);
@@ -101,7 +111,7 @@ export function createSetupScreen(
         },
         confirm: go.next,
       },
-      ...raceRows(settings, go.next),
+      ...raceRows(settings, go.next, go.trackChanged),
       { label: t('next'), confirm: go.next },
     ],
     720,

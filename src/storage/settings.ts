@@ -6,6 +6,7 @@ import { ENGINE_IDS, type EngineId } from '../data/engines';
 import { IMPACT_IDS, type ImpactId } from '../data/impacts';
 import { DEFAULT_LAPS, LAP_CHOICES } from '../data/race';
 import { TRACKS } from '../data/tracks';
+import { WEATHER_CHOICES, type WeatherChoice } from '../data/weather';
 
 export const LANGUAGES = ['it', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -23,6 +24,7 @@ export interface Settings {
   track: string;
   difficulty: DifficultyId;
   laps: number;
+  weather: WeatherChoice;
   /** Upgrades between the races of a championship. */
   workshop: boolean;
   /** Choices of P1 to P4. */
@@ -91,6 +93,7 @@ export function loadSettings(store: Store): Settings {
     track: pick(TRACKS.map((t) => t.id), saved.track, (TRACKS[0] as (typeof TRACKS)[number]).id),
     difficulty: pick(DIFFICULTY_IDS, saved.difficulty, 'base'),
     laps: pick(LAP_CHOICES, saved.laps, DEFAULT_LAPS),
+    weather: pick(WEATHER_CHOICES, saved.weather, 'typical'),
     workshop: pick([true, false], saved.workshop, true),
     players: loadPlayers(saved),
     // Older versions had one switch for both.

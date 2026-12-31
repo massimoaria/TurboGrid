@@ -5,6 +5,7 @@ import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { IDLE, type Command } from './car';
 import { isLoose } from '../data/surfaces';
+import { growPatches, type Patch } from './patches';
 import type { Track } from './track';
 import { World, type FaultKind, type SimEvent } from './world';
 
@@ -71,12 +72,14 @@ export class Race {
     readonly laps: number,
     /** Extra wait before the lights go out (s): unpredictable, but decided by the caller. */
     private readonly extraHold = 0,
+    /** See `planPatches`. */
+    patches: readonly Patch[] = [],
   ) {
     this.time = -RACE.countdown - extraHold;
     const slot = (i: number): number => participants[i]?.player ?? i;
     this.players = participants.flatMap(({ human }, i) => (human ? [i] : [])).sort((a, b) => slot(a) - slot(b));
     this.heldUntil = participants.map(() => 0);
-    this.world = new World(track, tuning, participants.map(({ stats }) => stats ?? CARS.lince));
+    this.world = new World(track, tuning, participants.map(({ stats }) => stats ?? CARS.lince), patches);
     this.finishTimes = participants.map(() => null);
     this.standings = participants.map((_, i) => i);
     this.nextFault = participants.map(() => 0);
@@ -106,6 +109,8 @@ export class Race {
     }
 
     this.updateFaults(events);
+    const leader = this.world.entrants[this.standings[0] ?? 0];
+    growPatches(this.world.patches, (leader?.lap.distance ?? 0) / (this.laps * this.world.track.length));
     events.push(...this.world.step(this.participants.map((p, i) => this.commandFor(p, i))));
 
     this.world.entrants.forEach(({ lap }, i) => {
