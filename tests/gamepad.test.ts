@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { combine, GamepadInput, readPad } from '../src/input/gamepad';
+import { combine, Gamepads, readPad } from '../src/input/gamepad';
 import { IDLE } from '../src/sim/car';
 
 function fakePad(index = 0) {
@@ -51,40 +51,33 @@ describe('reading a controller', () => {
   });
 });
 
-describe('controller in use', () => {
-  it('fires a button once per press and reports disconnection once', () => {
-    const pads: (FakePad | null)[] = [fakePad()];
-    const lost = vi.fn();
-    const start = vi.fn();
-    const input = new GamepadInput(() => pads, lost);
-    input.onPress('start', start);
+describe('several controllers', () => {
+  it('keeps them apart, firing each button once per press', () => {
+    const pads: (FakePad | null)[] = [fakePad(0), null, fakePad(2)];
+    const [pressed, lost] = [vi.fn(), vi.fn()];
+    const input = new Gamepads(() => pads, pressed, lost);
     input.poll();
-    expect(input.name).toBeNull();
+    expect(pressed).not.toHaveBeenCalled();
+    expect(input.name(0)).toBe('Xbox Wireless Controller');
 
     press(pads[0]!, 9);
+    press(pads[2]!, 0);
+    pads[2]!.axes[1] = -1;
     input.poll();
     input.poll();
-    expect(input.name).toBe('Xbox Wireless Controller');
-    expect(start).toHaveBeenCalledTimes(1);
+    expect(pressed.mock.calls).toEqual([[0, 'start'], [2, 'confirm'], [2, 'up']]);
 
     press(pads[0]!, 7);
     input.poll();
-    expect(input.command.throttle).toBe(1);
+    expect(input.command(0).throttle).toBe(1);
+    expect(input.command(2)).toMatchObject({ throttle: 0, boost: true });
+    expect(input.anyCommand()).toMatchObject({ throttle: 1, boost: true });
+
     pads[0] = null;
     input.poll();
     input.poll();
-    expect(input.command).toEqual(IDLE);
-    expect(lost).toHaveBeenCalledTimes(1);
-  });
-
-  it('switches to another controller when one of its buttons is pressed', () => {
-    const pads = [fakePad(0), fakePad(1)];
-    const input = new GamepadInput(() => pads, () => undefined);
-    press(pads[0]!, 7);
-    input.poll();
-    press(pads[0]!, 7, 0);
-    press(pads[1]!, 6);
-    input.poll();
-    expect(input.command).toMatchObject({ throttle: 0, brake: 1 });
+    expect(lost.mock.calls).toEqual([[0]]);
+    expect(input.command(0)).toEqual(IDLE);
+    expect(input.isConnected(2)).toBe(true);
   });
 });

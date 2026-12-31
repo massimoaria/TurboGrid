@@ -38,11 +38,11 @@ export class AudioPlayer {
     this.unlock();
   }
 
-  update(race: Race, player: number, paused: boolean): void {
-    if (this.context?.state === 'running') this.audio?.update(race, player, paused);
+  update(race: Race | null, paused: boolean): void {
+    if (this.context?.state === 'running') this.audio?.update(race, paused);
   }
 
-  onEvent(event: RaceEvent, race: Race, player: number): void {
-    if (this.context?.state === 'running') this.audio?.onEvent(event, race, player);
+  onEvent(event: RaceEvent, race: Race): void {
+    if (this.context?.state === 'running') this.audio?.onEvent(event, race);
   }
 }

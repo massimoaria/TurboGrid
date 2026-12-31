@@ -6,17 +6,24 @@ import { clamp } from '../sim/math';
 const BUTTON = {
   /** Xbox A, PlayStation ✕ */
   bottom: 0,
+  /** Xbox B, PlayStation ○ */
+  right: 1,
   /** Xbox Y, PlayStation △ */
   top: 3,
   leftTrigger: 6,
   rightTrigger: 7,
   start: 9,
+  dpadUp: 12,
+  dpadDown: 13,
   dpadLeft: 14,
   dpadRight: 15,
 } as const;
 const STICK_X = 0;
+const STICK_Y = 1;
+/** Stick travel that counts as a press in the menus. */
+const MENU_STICK = 0.6;
 
-export type PadAction = 'start' | 'top';
+export type PadAction = 'confirm' | 'back' | 'top' | 'start' | 'up' | 'down' | 'left' | 'right';
 type PadLike = Pick<Gamepad, 'index' | 'id' | 'axes' | 'buttons'>;
 
 function trigger(pad: PadLike, index: number): number {
@@ -54,51 +61,72 @@ export function combine(a: Command, b: Command): Command {
   };
 }
 
-/** Follows the controller in use: the last one on which a button was pressed. */
-export class GamepadInput {
-  command: Command = IDLE;
-  /** Readable name of the controller in use, or null. */
-  name: string | null = null;
+function pressedActions(pad: PadLike): Set<PadAction> {
+  const on = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
+  const x = pad.axes[STICK_X] ?? 0;
+  const y = pad.axes[STICK_Y] ?? 0;
+  const state: Record<PadAction, boolean> = {
+    confirm: on(BUTTON.bottom),
+    back: on(BUTTON.right),
+    top: on(BUTTON.top),
+    start: on(BUTTON.start),
+    up: on(BUTTON.dpadUp) || y < -MENU_STICK,
+    down: on(BUTTON.dpadDown) || y > MENU_STICK,
+    left: on(BUTTON.dpadLeft) || x < -MENU_STICK,
+    right: on(BUTTON.dpadRight) || x > MENU_STICK,
+  };
+  return new Set((Object.keys(state) as PadAction[]).filter((action) => state[action]));
+}
 
-  private activeIndex: number | null = null;
-  private readonly down: Record<PadAction, boolean> = { start: false, top: false };
-  private readonly pressHandlers = new Map<PadAction, () => void>();
+interface PadState {
+  /** Readable name. */
+  name: string;
+  command: Command;
+  down: Set<PadAction>;
+}
+
+/** Every connected controller, each on its own. */
+export class Gamepads {
+  private readonly pads = new Map<number, PadState>();
 
   constructor(
     private readonly getPads: () => readonly (PadLike | null)[],
-    private readonly onDisconnect: () => void,
+    private readonly onPress: (index: number, action: PadAction) => void,
+    private readonly onDisconnect: (index: number) => void,
   ) {}
-
-  onPress(action: PadAction, handler: () => void): void {
-    this.pressHandlers.set(action, handler);
-  }
 
   /** Call once per rendered frame: browsers refresh controller data at that pace. */
   poll(): void {
-    const pads = this.getPads().filter((p) => p !== null);
-    const used = pads.find((p) => p.index !== this.activeIndex && p.buttons.some((b) => b.pressed));
-    const current = pads.find((p) => p.index === this.activeIndex);
-    // Switch only when the current controller is at rest, so two of them do not fight.
-    const pad = current?.buttons.some((b) => b.pressed) ? current : (used ?? current);
+    const connected = this.getPads().filter((p) => p !== null);
+    for (const index of [...this.pads.keys()]) {
+      if (connected.some((p) => p.index === index)) continue;
+      this.pads.delete(index);
+      this.onDisconnect(index);
+    }
+    for (const pad of connected) {
+      const before = this.pads.get(pad.index)?.down;
+      const down = pressedActions(pad);
+      // Browsers append vendor codes: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e ...)".
+      const name = pad.id.replace(/\s*\(.*$/, '').trim() || pad.id;
+      this.pads.set(pad.index, { name, command: readPad(pad), down });
+      for (const action of down) if (!before?.has(action)) this.onPress(pad.index, action);
+    }
+  }
 
-    if (!pad) {
-      const lost = this.activeIndex !== null;
-      this.activeIndex = null;
-      this.name = null;
-      this.command = IDLE;
-      this.down.start = this.down.top = false;
-      if (lost) this.onDisconnect();
-      return;
-    }
-    this.activeIndex = pad.index;
-    // Browsers append vendor codes: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e ...)".
-    this.name = pad.id.replace(/\s*\(.*$/, '').trim() || pad.id;
-    this.command = readPad(pad);
-    for (const action of ['start', 'top'] as const) {
-      const pressed = pad.buttons[BUTTON[action]]?.pressed ?? false;
-      const isNew = pressed && !this.down[action];
-      this.down[action] = pressed;
-      if (isNew) this.pressHandlers.get(action)?.();
-    }
+  isConnected(index: number): boolean {
+    return this.pads.has(index);
+  }
+
+  name(index: number): string {
+    return this.pads.get(index)?.name ?? '';
+  }
+
+  command(index: number): Command {
+    return this.pads.get(index)?.command ?? IDLE;
+  }
+
+  /** All controllers together, for a single player who may pick up any of them. */
+  anyCommand(): Command {
+    return [...this.pads.values()].reduce((sum, { command }) => combine(sum, command), IDLE as Command);
   }
 }

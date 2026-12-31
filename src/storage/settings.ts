@@ -1,18 +1,20 @@
 import { AUDIO_MODES, type AudioMode } from '../data/audio';
 import { DIFFICULTY_IDS, type DifficultyId } from '../data/difficulty';
+import { PLAYER_LIVERIES } from '../data/drivers';
 import { ENGINE_IDS, type EngineId } from '../data/engines';
 import { DEFAULT_LAPS, LAP_CHOICES } from '../data/race';
 
 export interface Settings {
   difficulty: DifficultyId;
   laps: number;
-  aids: boolean;
+  /** Driving aids for each player, P1 to P4. */
+  aids: boolean[];
   audio: AudioMode;
   engine: EngineId;
 }
 
 const KEY = 'turboGrid.settings';
-const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: true, audio: 'all', engine: 'v6' };
+const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: PLAYER_LIVERIES.map(() => true), audio: 'all', engine: 'v6' };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -30,7 +32,7 @@ export function loadSettings(store: Store): Settings {
   return {
     difficulty: pick(DIFFICULTY_IDS, saved.difficulty, DEFAULTS.difficulty),
     laps: pick(LAP_CHOICES, saved.laps, DEFAULTS.laps),
-    aids: pick([true, false], saved.aids, DEFAULTS.aids),
+    aids: DEFAULTS.aids.map((fallback, i) => pick([true, false], Array.isArray(saved.aids) ? saved.aids[i] : saved.aids, fallback)),
     audio: pick(AUDIO_MODES, saved.audio, DEFAULTS.audio),
     engine: pick(ENGINE_IDS, saved.engine, DEFAULTS.engine),
   };

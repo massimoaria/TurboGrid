@@ -12,8 +12,24 @@ export function boostChargesFor(laps: number, perReference: number): number {
 /** Grid, measured back from the start line (u). */
 export const GRID = { firstSlot: 40, spacing: 32, lateral: 26 };
 
+/** Start procedure: red lights come on one by one, stay on for a while, then go out. */
+export const START = {
+  lights: 5,
+  lightInterval: 0.5,
+  /** Shortest wait with every light on, and the most that chance can add (s). */
+  hold: 0.5,
+  extraHold: 1,
+  /** Holding more throttle than this when the lights go out is a jump start (0..1). */
+  jumpThrottle: 0.3,
+  /** Time without power after a jump start (s). */
+  jumpPenalty: 1,
+  /** AI drivers react within this range (s). */
+  aiReaction: [0.1, 0.35] as const,
+};
+
 export const RACE = {
-  countdown: 3,
+  /** From the first moment on the grid to the start, without the extra wait (s). */
+  countdown: START.lights * START.lightInterval + START.hold,
   /** Once every human has finished, the others have this long (s). */
   finishWindow: 10,
   /** Safety limit per lap for races without humans (s). */

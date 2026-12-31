@@ -6,3 +6,4 @@
 - **La difficoltà si tara sulle persone, non solo sull'IA.** Controllare che i livelli siano davvero diversi in tempo sul giro e provarli con giocatori simulati di capacità diversa (inesperto, occasionale, bravo) prima di consegnare.
 - **Un parametro può non avere effetto sulla pista in uso** (la quota in curva sull'ovale veloce): misurarlo.
 - **Suoni:** un'onda semplice con il tono che sale sembra una moto o un ronzio. Per un'auto servono gli scoppi irregolari dei cilindri, le risonanze e marce lunghe. Non potendo ascoltare, offrire più varianti confrontabili al volo.
+- **Soglie di suoni ed effetti:** misurare prima i valori reali in gara (qui scivolata e forza degli urti), poi tarare. Una soglia scelta a intuito aveva reso le derapate mute.

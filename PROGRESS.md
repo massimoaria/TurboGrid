@@ -1,9 +1,11 @@
 # Stato del progetto
 
-**Fase attuale:** 2 (Gara), completata nel codice. **In attesa della prova dell'utente**: non iniziare la fase 3 prima della conferma.
+**Fase attuale:** 3 (Più giocatori), completata nel codice. **In attesa della prova dell'utente** con almeno due persone: non iniziare la fase 4 prima della conferma.
+Fase 2 (Gara) approvata il 31/12/2026.
 Fase 1 (Guida) approvata dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, L numero di giri, H aiuti alla guida, M audio, N suono del motore, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
+Avvio: `npm run dev`. Schermata di ingresso: Spazio (WASD), Invio (frecce) o A/✕ (controller) per entrare, di nuovo per essere pronti; si parte quando lo sono tutti. Su/giù difficoltà (anche 1-5), destra/sinistra aiuti del singolo giocatore, L o Y giri, Esc o B indietro, M audio, N motore.
+In gara: Esc/Start pausa; in pausa o alla fine R/Y altra gara, Q/B schermata di ingresso. Da soli R/Y ricomincia sempre. T pannello di regolazione (solo in sviluppo).
 
 Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
@@ -31,7 +33,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Boost di 2 s invece di 1,2: chiesto dall'utente dopo la prima prova.
 - La tastiera dimentica i tasti premuti quando la finestra perde il focus, la scheda si nasconde o si preme R.
 
-- Controller e pausa minima anticipati dalla fase 3 su richiesta dell'utente. In fase 3 resta da assegnare un controller a ciascun giocatore.
+- Controller e pausa minima anticipati dalla fase 3 su richiesta dell'utente.
 - Risposta di levetta e grilletti: `src/data/input.ts`.
 
 - **12 auto e fino a 4 giocatori** (richiesta dell'utente). Punti ai primi 10. Al massimo 2 giocatori da tastiera. Ogni colore umano (P1-P4) appartiene a un pilota IA, che resta fuori quando quel giocatore corre.
@@ -39,25 +41,29 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - L'IA usa solo il comando `{ throttle, brake, steer, boost }`. Il suo profilo di velocità contiene curve e frenate ma non l'accelerazione: quella la decide la fisica, altrimenti il pilota si tratterrebbe durante boost e scia.
 - **Difficoltà rifatta** dopo la prova dell'utente (suo miglior giro 12,58, vicino al passo del vecchio livello Base): i livelli agiscono anche sui rettilinei, il passo dei piloti è più vario ai livelli bassi e l'IA aspetta chi resta indietro. Valori in `data/difficulty.ts`. Si parte da Base.
 - Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s, Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
-- **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; tasto H per toglierli. Modificano solo il comando, non la fisica.
+- **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; ognuno sceglie i propri nella schermata di ingresso. Modificano solo il comando, non la fisica.
 - **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
-- La scelta della difficoltà con i tasti 1-5 è provvisoria, fino ai menu della fase 4.
 
 - **Difficoltà approvata dall'utente** (31/12/2026).
 - **Durata:** 5, 10 o 15 giri. Cariche boost e imprevisti crescono in proporzione (riferimento: 5 giri).
-- Difficoltà, giri e aiuti si cambiano solo prima del via, in pausa o a gara finita: un tasto sbagliato non butta via la gara. R invece ricomincia sempre.
 - **Audio anticipato dalla fase 6** su richiesta dell'utente: tutto sintetizzato in `src/audio/`, livelli in `data/audio.ts`, brano in `data/music.ts`. Un tasto per tutto / solo effetti / solo musica / spento; i volumi separati arrivano con la schermata delle opzioni.
 - **Motore rifatto:** il primo suonava come una moto (nota dell'utente). Ora si simulano gli scoppi dei cilindri, con risonanze di scarico, aspirazione e 6 marce. Tre motori (V8, V10, V6 turbo) con il tasto N, valori in `data/engines.ts`: l'utente ha scelto il **V6 turbo**, ora predefinito (31/12/2026). Gli altri restano per i modelli di auto della fase 4.
 - Le scelte sono salvate in `localStorage` (`storage/settings.ts`), con controllo dei dati.
 
+- **Un giocatore solo** può usare qualsiasi dispositivo, anche dopo essere entrato con un altro. Con più giocatori ognuno ha solo il proprio.
+- **Semaforo:** 5 luci, poi un'attesa casuale di 0,5-1,5 s. Chi tiene il gas quando si spengono resta 1 s senza motore; prima si può accelerare a vuoto. Con gli aiuti attivi non succede. L'IA ha un tempo di reazione di 0,1-0,35 s. Valori in `START` (`data/race.ts`).
+- **Controller scollegato:** pausa. Il primo pulsante premuto su un controller libero restituisce l'auto al giocatore, poi Start riprende.
+- **Urti e derapate** (`audio/contactSounds.ts`): prima erano quasi inudibili, perché tarati su valori che in gara non si raggiungono, e alcuni urti contro il giocatore non suonavano. Ora tarati sui valori misurati nelle gare. Volumi in `data/audio.ts`.
+
 ## Problemi aperti
 
-- L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Pubblico e semaforo mancano ancora.
+- L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Manca ancora il pubblico.
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
 - **Chi parte in pole vince troppo spesso fra le IA** (50-60% delle gare sull'Ovale, oltre 80% a Super Pro): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
 - Le zone bagnate e di ghiaia hanno già la fisica ma nessuna pista le usa: arrivano con le piste della fase 4.
-- Partenza anticipata e semaforo: fase 3.
+- **Aiuti di Base forse troppo forti:** nella prova a 4, tenere premuto solo il gas con gli aiuti bastava per arrivare nei primi quattro. Da decidere con l'utente se ridurli.
+- Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.
 - Supportata la disposizione "standard" dei browser (Xbox, PlayStation, simili). Volanti e controller con disposizione propria richiedono la schermata di riassegnazione dei comandi.

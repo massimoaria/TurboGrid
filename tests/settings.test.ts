@@ -15,7 +15,7 @@ function memory(initial?: string) {
 describe('settings', () => {
   it('are saved and restored', () => {
     const store = memory();
-    const settings: Settings = { difficulty: 'pro', laps: 15, aids: false, audio: 'music', engine: 'v10' };
+    const settings: Settings = { difficulty: 'pro', laps: 15, aids: [false, true, true, false], audio: 'music', engine: 'v10' };
     saveSettings(store, settings);
     expect(loadSettings(store)).toEqual(settings);
   });
@@ -26,6 +26,8 @@ describe('settings', () => {
       expect(loadSettings(memory(bad))).toEqual(defaults);
     }
     expect(loadSettings(memory('{"laps":10}'))).toEqual({ ...defaults, laps: 10 });
+    // Before the multiplayer version there was one choice for everybody.
+    expect(loadSettings(memory('{"aids":false}')).aids).toEqual([false, false, false, false]);
     const forbidden = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
     expect(loadSettings(forbidden)).toEqual(defaults);
     expect(() => saveSettings(forbidden, defaults)).not.toThrow();

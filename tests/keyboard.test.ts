@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Keyboard, SINGLE_PLAYER_KEYS } from '../src/input/keyboard';
+import { combine } from '../src/input/gamepad';
+import { Keyboard, KEY_SETS } from '../src/input/keyboard';
 
 function setup() {
   const target = new EventTarget();
@@ -7,7 +8,7 @@ function setup() {
   const send = (type: string, code = '', key = ''): void => {
     target.dispatchEvent(Object.assign(new Event(type), { code, key }));
   };
-  return { send, keyboard, command: () => keyboard.command(SINGLE_PLAYER_KEYS) };
+  return { send, keyboard, command: () => combine(keyboard.command(KEY_SETS.wasd), keyboard.command(KEY_SETS.arrows)) };
 }
 
 const IDLE = { throttle: 0, brake: 0, steer: 0, boost: false };

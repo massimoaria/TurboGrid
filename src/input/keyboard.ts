@@ -3,14 +3,11 @@ import type { Command } from '../sim/car';
 type Action = 'throttle' | 'brake' | 'left' | 'right' | 'boost';
 export type KeyBindings = Record<Action, readonly string[]>;
 
-/** Single player: both key sets work. Values are `KeyboardEvent.code`. */
-export const SINGLE_PLAYER_KEYS: KeyBindings = {
-  throttle: ['KeyW', 'ArrowUp'],
-  brake: ['KeyS', 'ArrowDown'],
-  left: ['KeyA', 'ArrowLeft'],
-  right: ['KeyD', 'ArrowRight'],
-  boost: ['Space', 'Enter'],
-};
+/** Values are `KeyboardEvent.code`, so they do not depend on the layout. */
+export const KEY_SETS = {
+  wasd: { throttle: ['KeyW'], brake: ['KeyS'], left: ['KeyA'], right: ['KeyD'], boost: ['Space'] },
+  arrows: { throttle: ['ArrowUp'], brake: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], boost: ['Enter'] },
+} as const satisfies Record<string, KeyBindings>;
 
 /**
  * On Mac laptops Fn turns arrows into these keys: an arrow pressed before Fn and released

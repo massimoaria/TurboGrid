@@ -3,9 +3,10 @@ import type { FieldEntry } from '../ai/field';
 import { t } from '../i18n';
 import { wrapAngle } from '../sim/math';
 import type { Race } from '../sim/race';
+import type { Settings } from '../storage/settings';
 import { CarView } from './carView';
 import { Hud } from './hud';
-import { Banner, createResults, Help, type HelpStatus } from './overlays';
+import { Banner, createResults, PauseMenu, StartLights } from './overlays';
 import { SkidMarks } from './skidMarks';
 import { Smoke } from './smoke';
 
@@ -28,23 +29,22 @@ export class RaceView {
   private readonly smoke = new Smoke();
   private readonly hud: Hud;
   private readonly banner = new Banner();
-  private readonly help: Help;
+  private readonly menu = new PauseMenu();
+  private readonly lights = new StartLights();
   private results: Container | null = null;
   private previous: Pose[];
 
   constructor(
     private readonly race: Race,
     private readonly field: readonly FieldEntry[],
-    private readonly player: number,
-    private readonly status: () => HelpStatus,
+    private readonly settings: Pick<Settings, 'audio' | 'engine'>,
     renderer: Renderer,
   ) {
     this.skids = new SkidMarks(renderer);
     this.cars = field.map(({ livery, human }) => new CarView(livery, human));
-    this.hud = new Hud(race, field, player);
-    this.help = new Help();
+    this.hud = new Hud(race, field);
     this.previous = this.poses();
-    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.help.view, this.banner.view);
+    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.lights.view, this.menu.view, this.banner.view);
   }
 
   /** Call before each simulation step: rendering interpolates from here. */
@@ -52,7 +52,8 @@ export class RaceView {
     this.previous = this.poses();
   }
 
-  update(alpha: number, paused: boolean, seconds: number): void {
+  /** `lostPlayer` is the player (from 1) whose controller is missing, if any. */
+  update(alpha: number, paused: boolean, seconds: number, lostPlayer: number | null): void {
     const { race } = this;
     const states = race.world.entrants.map((e) => e.car);
     states.forEach((car, i) => {
@@ -76,9 +77,13 @@ export class RaceView {
       this.smoke.update(seconds);
     }
     this.hud.update();
-    this.help.view.visible = paused || race.phase === 'countdown';
-    if (this.help.view.visible) this.help.update(this.status());
-    this.banner.show(paused ? t('paused') : this.message());
+    this.menu.view.visible = paused;
+    if (paused) this.menu.update(this.settings);
+    this.lights.view.visible = race.phase === 'countdown' && !paused;
+    this.lights.show(race.lights);
+    const lost = lostPlayer !== null;
+    this.banner.show(paused ? (lost ? `P${lostPlayer}: ${t('padLost')}` : t('paused')) : this.message(), lost && paused ? t('padLostHint') : '');
+    if (race.players.length > 1) for (const i of race.players) this.cars[i]?.notify(this.playerMessage(i));
     if (race.phase === 'over' && !this.results) {
       this.results = this.view.addChild(createResults(race, this.field));
     }
@@ -89,13 +94,24 @@ export class RaceView {
     this.view.destroy({ children: true });
   }
 
+  /** Large message for everybody. A single player also gets their own here. */
   private message(): string {
-    const { race, player } = this;
-    if (race.phase === 'over') return '';
-    if (race.phase === 'countdown') return String(Math.ceil(-race.time));
-    if (race.time < GO_MESSAGE_TIME) return t('go');
+    const { race } = this;
+    if (race.phase !== 'racing') return '';
+    const [player] = race.players;
+    const own = race.players.length === 1 && player !== undefined ? this.playerMessage(player) : '';
+    return own || (race.time < GO_MESSAGE_TIME ? t('go') : '');
+  }
+
+  private playerMessage(player: number): string {
+    const { race } = this;
+    if (race.phase !== 'racing') return '';
+    if (race.time < (race.heldUntil[player] ?? 0)) return t('jumpStart');
     const finished = race.finishTimes[player] ?? null;
-    if (finished !== null) return race.time - finished < FINISH_MESSAGE_TIME ? t('finished') : '';
+    if (finished !== null) {
+      const place = race.standings.indexOf(player) + 1;
+      return race.time - finished < FINISH_MESSAGE_TIME ? `${t('finished')} ${place}°` : '';
+    }
     return race.world.entrants[player]?.wrongWay ? t('wrongWay') : '';
   }
 

@@ -4,26 +4,24 @@ import { createField } from './ai/field';
 import { buildRacingLines, type RacingLine } from './ai/racingLine';
 import { AudioPlayer } from './audio/player';
 import { FixedStepper } from './core/loop';
+import { isKeyboard, Lobby, nextOf, type DeviceId, type MenuAction } from './core/lobby';
 import { AUDIO_MODES } from './data/audio';
 import { DIFFICULTIES, DIFFICULTY_IDS } from './data/difficulty';
 import { ENGINE_IDS } from './data/engines';
-import { boostChargesFor, LAP_CHOICES } from './data/race';
+import { boostChargesFor, START } from './data/race';
 import { SUN_OVAL } from './data/tracks/sunOval';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
 import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
-import { combine, GamepadInput } from './input/gamepad';
-import { Keyboard, SINGLE_PLAYER_KEYS } from './input/keyboard';
-import type { HelpStatus } from './render/overlays';
+import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
+import { Gamepads, type PadAction } from './input/gamepad';
+import { Keyboard } from './input/keyboard';
+import { LobbyView } from './render/lobbyView';
 import { RaceView } from './render/raceView';
 import { createTrackView } from './render/trackView';
 import type { Command } from './sim/car';
-import { Race } from './sim/race';
+import { Race, type Controller } from './sim/race';
 import { buildTrack } from './sim/track';
 import { loadSettings, saveSettings } from './storage/settings';
-
-function nextOf<T>(choices: readonly T[], current: T): T {
-  return choices[(choices.indexOf(current) + 1) % choices.length] as T;
-}
 
 async function start(): Promise<void> {
   const app = new Application();
@@ -54,101 +52,156 @@ async function start(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  let paused = false;
-  const keyboard = new Keyboard(window);
-  const gamepad = new GamepadInput(
-    () => navigator.getGamepads(),
-    () => (paused = true),
-  );
-
   const settings = loadSettings(localStorage);
+  const save = (): void => saveSettings(localStorage, settings);
   const audio = new AudioPlayer(settings.audio, settings.engine);
   const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
+  const lobby = new Lobby(settings);
 
-  const helpStatus = (): HelpStatus => {
-    const { steering, braking } = DIFFICULTIES[settings.difficulty].assist;
-    const offered = steering > 0 || braking > 0;
-    return { ...settings, aids: !offered ? 'none' : settings.aids ? 'on' : 'off' };
-  };
-  const createRace = (): { race: Race; view: RaceView; player: number } => {
+  let paused = false;
+  let current: { race: Race; view: RaceView } | null = null;
+  /** Player (from 0) whose controller went missing during the race. */
+  let lost: number | null = null;
+
+  const keyboard = new Keyboard(window);
+  const gamepads = new Gamepads(() => navigator.getGamepads(), onPad, onPadLost);
+  const lobbyView = new LobbyView(lobby, settings, (index) => gamepads.name(index));
+  scene.addChild(lobbyView.view);
+
+  function startRace(): void {
+    keyboard.releaseAll();
+    current?.view.destroy();
     const { laps } = settings;
     const difficulty = DIFFICULTIES[settings.difficulty];
     tuning.boostCharges = boostChargesFor(laps, DEFAULT_TUNING.boostCharges);
-    const input = (): Command => combine(keyboard.command(SINGLE_PLAYER_KEYS), gamepad.command);
-    const human = settings.aids ? withAssist(input, difficulty.assist, track, idealLine, tuning) : input;
-    const field = createField({
-      track,
-      lines,
-      difficulty,
-      laps,
-      // The race itself is deterministic; only the choice of the seed is not.
-      seed: Math.floor(Math.random() * 2 ** 31),
-      humans: [human],
+    const alone = lobby.players.length === 1;
+    const humans = lobby.players.map((player, slot): Controller => {
+      // Read from the player each time: a reconnected controller may have another number.
+      const input = (): Command => (alone ? anyCommand(keyboard, gamepads) : deviceCommand(player.device, keyboard, gamepads));
+      return settings.aids[slot] ? withAssist(input, difficulty.assist, track, idealLine, tuning) : input;
     });
-    const race = new Race(track, tuning, field, laps);
-    const player = field.findIndex((entry) => entry.human);
-    return { race, player, view: new RaceView(race, field, player, helpStatus, app.renderer) };
-  };
-  let current = createRace();
-  scene.addChild(current.view.view);
-
-  const restart = (): void => {
-    keyboard.releaseAll();
-    current.view.destroy();
-    current = createRace();
+    // The race itself is deterministic; only these two choices are not.
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const extraHold = Math.random() * START.extraHold;
+    const field = createField({ track, lines, difficulty, laps, seed, humans });
+    const race = new Race(track, tuning, field, laps, extraHold);
+    current = { race, view: new RaceView(race, field, settings, app.renderer) };
     scene.addChild(current.view.view);
+    lobbyView.view.visible = false;
     paused = false;
+    lost = null;
+  }
+
+  function openLobby(): void {
+    current?.view.destroy();
+    current = null;
+    lobby.reopen();
+    lobby.keepConnected((device) => gamepads.isConnected(padIndex(device) ?? -1) || isKeyboard(device));
+    lobbyView.view.visible = true;
+    paused = false;
+    lost = null;
+  }
+
+  function lobbyPress(device: DeviceId, action: MenuAction): void {
+    if (current) return;
+    const go = lobby.press(device, action);
+    save();
+    if (go) startRace();
+  }
+
+  function togglePause(): void {
+    if (current) paused = !paused && current.race.phase !== 'over';
+    if (!paused) lost = null;
+  }
+
+  /** With company, a race can be dropped only from the pause or at the end: not by a slip of the thumb. */
+  const canLeave = (): boolean => current !== null && (paused || current.race.phase === 'over');
+  const restart = (): void => {
+    if (canLeave() || (current && lobby.players.length === 1)) startRace();
   };
-  const togglePause = (): void => {
-    paused = !paused && current.race.phase !== 'over';
+  const leave = (): void => {
+    if (canLeave()) openLobby();
   };
-  /** Changes that need a new race. Ignored while racing, so a wrong key does not throw it away. */
-  const configure = (change: () => void): void => {
-    if (current.race.phase === 'racing' && !paused) return;
-    change();
-    saveSettings(localStorage, settings);
-    restart();
-  };
+
+  function onPad(index: number, action: PadAction): void {
+    audio.unlock();
+    const device: DeviceId = `pad${index}`;
+    if (!current) {
+      lobbyPress(device, padMenuAction(action));
+      return;
+    }
+    const missing = lost === null ? undefined : lobby.players[lost];
+    if (missing && lobby.players.every((p) => p.device !== device || p === missing)) {
+      // The first button only gives the car back to its player.
+      missing.device = device;
+      lost = null;
+      return;
+    }
+    if (action === 'start') togglePause();
+    if (action === 'top') restart();
+    if (action === 'back') leave();
+  }
+
+  function onPadLost(index: number): void {
+    const slot = lobby.players.findIndex((p) => p.device === `pad${index}`);
+    if (slot < 0) return;
+    if (!current) lobby.keepConnected((device) => device !== `pad${index}`);
+    else if (current.race.phase !== 'over') {
+      paused = true;
+      lost = slot;
+    }
+  }
+
+  onMenuKeys(keyboard, lobbyPress);
   keyboard.onPress('KeyR', restart);
-  keyboard.onPress('Escape', togglePause);
-  gamepad.onPress('top', restart);
-  gamepad.onPress('start', togglePause);
-  DIFFICULTY_IDS.forEach((id, i) => {
-    keyboard.onPress(`Digit${i + 1}`, () => configure(() => (settings.difficulty = id)));
+  keyboard.onPress('KeyQ', leave);
+  keyboard.onPress('Escape', () => {
+    if (current) togglePause();
+    else lobby.keyboardBack();
   });
-  keyboard.onPress('KeyL', () => configure(() => (settings.laps = nextOf(LAP_CHOICES, settings.laps))));
-  keyboard.onPress('KeyH', () => configure(() => (settings.aids = !settings.aids)));
+  keyboard.onPress('KeyL', () => lobbyPress('wasd', 'laps'));
+  DIFFICULTY_IDS.forEach((id, i) => {
+    keyboard.onPress(`Digit${i + 1}`, () => {
+      if (current) return;
+      settings.difficulty = id;
+      save();
+    });
+  });
   keyboard.onPress('KeyM', () => {
     settings.audio = nextOf(AUDIO_MODES, settings.audio);
-    saveSettings(localStorage, settings);
+    save();
     audio.setMode(settings.audio);
   });
   keyboard.onPress('KeyN', () => {
     settings.engine = nextOf(ENGINE_IDS, settings.engine);
-    saveSettings(localStorage, settings);
+    save();
     audio.setEngine(settings.engine);
   });
   document.addEventListener('visibilitychange', () => keyboard.releaseAll());
 
   const stepper = new FixedStepper(SIM_DT, () => {
+    if (!current) return;
     current.view.beforeStep();
-    const { race, player } = current;
-    for (const event of race.step()) audio.onEvent(event, race, player);
+    for (const event of current.race.step()) audio.onEvent(event, current.race);
   });
   let alpha = 1;
   app.ticker.add((ticker) => {
-    gamepad.poll();
-    if (gamepad.command.boost || gamepad.command.throttle > 0) audio.unlock();
-    if (!paused) alpha = stepper.advance(ticker.elapsedMS / 1000);
-    current.view.update(alpha, paused, ticker.elapsedMS / 1000);
-    audio.update(current.race, current.player, paused);
+    const seconds = ticker.elapsedMS / 1000;
+    gamepads.poll();
+    if (current) {
+      if (!paused) alpha = stepper.advance(seconds);
+      current.view.update(alpha, paused, seconds, lost === null ? null : lost + 1);
+    } else {
+      lobbyView.update();
+    }
+    audio.update(current?.race ?? null, paused);
   });
 
   if (import.meta.env.DEV) {
     const { createTuningPanel } = await import('./ui/tuningPanel');
     keyboard.onPress('KeyT', createTuningPanel(tuning));
     // For inspection from the browser console.
-    Object.assign(window, { turboGrid: { app, race: () => current.race, audio } });
+    Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby } });
   }
 }
 

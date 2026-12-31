@@ -1,5 +1,5 @@
 import { INCIDENTS } from '../data/incidents';
-import { RACE } from '../data/race';
+import { RACE, START } from '../data/race';
 import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { IDLE, type Command } from './car';
@@ -29,6 +29,7 @@ export type RacePhase = 'countdown' | 'racing' | 'over';
 export type RaceEvent =
   | SimEvent
   | { type: 'go' }
+  | { type: 'jumpStart'; car: number }
   | { type: 'finish'; car: number }
   | { type: 'fault'; car: number; kind: FaultKind }
   | { type: 'retired'; car: number }
@@ -39,7 +40,11 @@ export class Race {
   readonly world: World;
   phase: RacePhase = 'countdown';
   /** Negative during the countdown, then race time (s). */
-  time = -RACE.countdown;
+  time: number;
+  /** Car indices of the human players, in player order. */
+  readonly players: readonly number[];
+  /** Until when each car has no power, after a jump start (race time). */
+  readonly heldUntil: number[];
   /** Finish time per car, or null while racing. */
   readonly finishTimes: (number | null)[];
   /** Car indices from first to last. */
@@ -56,11 +61,23 @@ export class Race {
     tuning: Tuning,
     readonly participants: readonly Participant[],
     readonly laps: number,
+    /** Extra wait before the lights go out (s): unpredictable, but decided by the caller. */
+    private readonly extraHold = 0,
   ) {
+    this.time = -RACE.countdown - extraHold;
+    this.players = participants.flatMap(({ human }, i) => (human ? [i] : []));
+    this.heldUntil = participants.map(() => 0);
     this.world = new World(track, tuning, participants.length);
     this.finishTimes = participants.map(() => null);
     this.standings = participants.map((_, i) => i);
     this.nextFault = participants.map(() => 0);
+  }
+
+  /** Red lights on at this moment. */
+  get lights(): number {
+    if (this.phase !== 'countdown') return 0;
+    const elapsed = this.time + RACE.countdown + this.extraHold;
+    return Math.min(START.lights, Math.floor(elapsed / START.lightInterval + 1e-9));
   }
 
   step(): RaceEvent[] {
@@ -68,10 +85,15 @@ export class Race {
     this.time += SIM_DT;
     const events: RaceEvent[] = [];
     if (this.phase === 'countdown') {
-      // Cars are held on the grid; penalties for jumping the start come with the lights.
       if (this.time < 0) return events;
-      this.phase = 'racing';
       events.push({ type: 'go' });
+      // Read while still in the countdown: driving aids hold the throttle until it ends.
+      for (const i of this.players) {
+        if ((this.participants[i]?.controller(this, i).throttle ?? 0) <= START.jumpThrottle) continue;
+        this.heldUntil[i] = START.jumpPenalty;
+        events.push({ type: 'jumpStart', car: i });
+      }
+      this.phase = 'racing';
     }
 
     this.updateFaults(events);
@@ -94,8 +116,8 @@ export class Race {
   /** Distance raced by the best human still in the race, or null. */
   leadingHumanDistance(): number | null {
     let best: number | null = null;
-    this.participants.forEach(({ human }, i) => {
-      if (!human || this.finishTimes[i] !== null) return;
+    this.players.forEach((i) => {
+      if (this.finishTimes[i] !== null) return;
       const distance = this.world.entrants[i]?.lap.distance ?? 0;
       best = Math.max(best ?? -Infinity, distance);
     });
@@ -107,6 +129,7 @@ export class Race {
     if (!entrant || entrant.out) return IDLE;
     if (this.finishTimes[i] !== null) return { ...coolDown(this, i), boost: false };
     const command = controller(this, i);
+    if (this.time < (this.heldUntil[i] ?? 0)) return { ...command, throttle: 0, boost: false };
     if (!entrant.fault) return command;
     // The engine no longer pushes above the limp speed: the car just rolls down to it.
     const speed = Math.hypot(entrant.car.vx, entrant.car.vy);
@@ -150,7 +173,7 @@ export class Race {
 
   private isOver(): boolean {
     if (this.finishers.length + this.retired.length === this.participants.length) return true;
-    const humans = this.participants.map((p, i) => (p.human ? i : -1)).filter((i) => i >= 0);
+    const humans = this.players;
     if (humans.length === 0) return this.time > this.laps * RACE.maxLapTime;
     if (humans.every((i) => this.finishTimes[i] !== null)) this.humansDoneAt ??= this.time;
     return this.humansDoneAt !== null && this.time - this.humansDoneAt >= RACE.finishWindow;

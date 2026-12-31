@@ -2,8 +2,9 @@ import { createRng } from '../core/rng';
 import type { Difficulty } from '../data/difficulty';
 import { DRIVERS, PLAYER_LIVERIES, type DriverDef, type Livery } from '../data/drivers';
 import { INCIDENTS } from '../data/incidents';
-import { CAR_COUNT, REFERENCE_LAPS } from '../data/race';
+import { CAR_COUNT, REFERENCE_LAPS, START } from '../data/race';
 import type { Controller, Participant, PlannedFault } from '../sim/race';
+import { IDLE } from '../sim/car';
 import type { Track } from '../sim/track';
 import { createAiDriver } from './driver';
 import type { RacingLine } from './racingLine';
@@ -49,7 +50,10 @@ export function createField({ track, lines, difficulty, seed, humans, laps = REF
   const ai = (personality: DriverDef['personality']): Controller =>
     createAiDriver({ track, lines, difficulty, personality, seed: Math.floor(rng() * 2 ** 31) });
   const entries: FieldEntry[] = order.slice(0, CAR_COUNT - humans.length).map((driver) => {
-    const controller = ai(driver.personality);
+    const drive = ai(driver.personality);
+    const [quickest, slowest] = START.aiReaction;
+    const reaction = quickest + (slowest - quickest) * rng();
+    const controller: Controller = (race, i) => (race.time < reaction ? IDLE : drive(race, i));
     const planned = faults ? planFaults(rng, laps / REFERENCE_LAPS) : [];
     return { controller, coolDown: controller, human: false, livery: driver, name: driver.name, faults: planned };
   });

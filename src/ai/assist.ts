@@ -24,6 +24,8 @@ export function withAssist(
 
   return (race, me) => {
     const command = { ...controller(race, me) };
+    // No jump starts for those who ask for help.
+    if (race.phase === 'countdown') return { ...command, throttle: 0 };
     const { car, position } = race.world.entrants[me]!;
     const speed = Math.hypot(car.vx, car.vy);
     const forward = Math.cos(car.heading) * position.sample.tx + Math.sin(car.heading) * position.sample.ty;

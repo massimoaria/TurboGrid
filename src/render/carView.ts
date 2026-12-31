@@ -1,6 +1,9 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Livery } from '../data/drivers';
+import { HUD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import type { CarState } from '../sim/car';
+import { clamp } from '../sim/math';
+import { createText } from './text';
 
 /** Largest visual angle of the front wheels (rad). */
 const WHEEL_ANGLE = 0.45;
@@ -43,6 +46,8 @@ export class CarView {
   private readonly flame: Graphics;
 
   private readonly marker: Container | null = null;
+  /** Short message for the human who drives this car. */
+  private readonly notice: Text | null = null;
 
   /** `isPlayer` marks a human's car: outline and tag, so it stands out in the pack. */
   constructor({ color, accent, code }: Livery, isPlayer: boolean) {
@@ -58,6 +63,9 @@ export class CarView {
           .stroke({ color: 0xffffff, width: 2, alpha: 0.95 }),
       );
       this.marker = createMarker(code, color);
+      this.notice = createText('', 0, 0, 18, 0xffffff, '800');
+      this.notice.style.stroke = { color: 0x15161b, width: 6, join: 'round' };
+      this.notice.anchor.set(0.5);
     }
 
     this.flame = new Graphics()
@@ -104,6 +112,12 @@ export class CarView {
     this.body.addChild(shell, this.brakeLight);
     this.view.addChild(this.shadow, this.body);
     if (this.marker) this.view.addChild(this.marker);
+    if (this.notice) this.view.addChild(this.notice);
+  }
+
+  /** Shows a message next to the car, or removes it if empty. */
+  notify(message: string): void {
+    if (this.notice) this.notice.text = message;
   }
 
   update(car: CarState, x: number, y: number, heading: number): void {
@@ -114,6 +128,12 @@ export class CarView {
     this.shadow.rotation = heading;
     for (const w of this.frontWheels) w.rotation = car.steer * WHEEL_ANGLE;
     this.marker?.position.set(x, y - 32);
+    if (this.notice?.text) {
+      // Kept inside the screen, and below the top strip.
+      const half = this.notice.width / 2 + 8;
+      const above = y - 58 > HUD_HEIGHT + 14;
+      this.notice.position.set(clamp(x, half, WORLD_WIDTH - half), above ? y - 58 : y + 36);
+    }
     // Blinks while it cannot be hit, after being put back on track.
     this.body.alpha = car.immunity > 0 ? 0.55 + 0.35 * Math.sin(car.immunity * 25) : 1;
     this.brakeLight.visible = car.braking;

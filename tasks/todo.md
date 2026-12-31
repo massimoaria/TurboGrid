@@ -1,6 +1,6 @@
 # Turbo Grid: piano di lavoro
 
-Stato: **piano approvato il 31/12/2026, fase 1 approvata dall'utente, fase 2 completata, in attesa della prova dell'utente**.
+Stato: **piano approvato il 31/12/2026, fase 1 approvata dall'utente, fase 2 approvata, fase 3 completata, in attesa della prova dell'utente**.
 Le specifiche stanno in `CLAUDE.md`; qui ci sono solo ordine dei lavori, scelte e verifiche.
 
 ## Versioni
@@ -68,7 +68,17 @@ Obiettivo: completare una gara di 5 giri contro 11 IA.
 - [x] `npm run sim` con CSV
 - [x] Schermo: classifica, messaggi, risultati essenziali, scelta della difficoltà con i tasti 1-5
 - [x] Test, prova nel browser
-- [ ] **Stop: prova dell'utente**
+- [x] **Prova dell'utente: approvata**
+
+## Fase 3: Più giocatori
+
+- [x] Suoni di urti e derapate rifatti (richiesta dell'utente)
+- [x] Schermata di ingresso: un dispositivo per giocatore, aiuti individuali, difficoltà e giri
+- [x] Più controller insieme; pausa allo scollegamento e ripresa
+- [x] Semaforo a 5 luci con attesa casuale, partenza anticipata
+- [x] HUD per 1-4 giocatori, messaggi accanto all'auto, risultati con giro più veloce e posizioni guadagnate
+- [x] Test e prova nel browser con controller simulati
+- [ ] **Stop: prova dell'utente con almeno due persone**
 
 ## Fasi successive
 

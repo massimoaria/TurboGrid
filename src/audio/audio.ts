@@ -1,11 +1,22 @@
 import { AUDIO, type AudioMode } from '../data/audio';
 import type { EngineId } from '../data/engines';
+import { PLAYER_LIVERIES } from '../data/drivers';
 import { WORLD_WIDTH } from '../data/world';
+import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
+import { impactStrength, playImpact, TyreVoice } from './contactSounds';
 import { EngineVoice } from './engineSound';
 import { Music } from './music';
 import { createNoise } from './noise';
+
+const panOf = (x: number): number => (x / WORLD_WIDTH) * 1.4 - 0.7;
+
+/** 0..1: how much the tyres of a car squeal. */
+export function squealAmount(car: Pick<CarState, 'slide' | 'surface'>): number {
+  if (car.surface === 'grass' || car.surface === 'gravel') return 0;
+  return clamp((car.slide - AUDIO.skidFrom) / (AUDIO.skidFull - AUDIO.skidFrom), 0, 1) ** 0.7;
+}
 
 /** All the game's sound. It only listens to the race: it never changes it. */
 export class GameAudio {
@@ -13,10 +24,10 @@ export class GameAudio {
   private readonly musicBus: GainNode;
   private readonly music: Music;
   private readonly noise: AudioBuffer;
-  private readonly player: EngineVoice;
-  private readonly others: EngineVoice[];
-  private readonly skid: GainNode;
-  private lastCount = 0;
+  private readonly players: { engine: EngineVoice; tyres: TyreVoice }[];
+  private readonly others: { engine: EngineVoice; tyres: TyreVoice }[];
+  private lastLights = 0;
+  private lastHit = { pair: '', time: -1 };
 
   constructor(private readonly context: BaseAudioContext, private mode: AudioMode, engine: EngineId) {
     const limiter = new DynamicsCompressorNode(context, { threshold: -14, ratio: 8 });
@@ -29,14 +40,13 @@ export class GameAudio {
 
     this.noise = createNoise(context);
     this.music = new Music(context, this.musicBus);
-    this.player = new EngineVoice(context, this.effects, this.noise, engine);
-    this.others = Array.from({ length: AUDIO.otherVoices }, () => new EngineVoice(context, this.effects, this.noise, engine));
-
-    this.skid = new GainNode(context, { gain: 0 });
-    const squeal = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1500, Q: 2.5 });
-    const hiss = new AudioBufferSourceNode(context, { buffer: this.noise, loop: true });
-    hiss.connect(squeal).connect(this.skid).connect(this.effects);
-    hiss.start();
+    const voices = (count: number): { engine: EngineVoice; tyres: TyreVoice }[] =>
+      Array.from({ length: count }, () => ({
+        engine: new EngineVoice(context, this.effects, this.noise, engine),
+        tyres: new TyreVoice(context, this.effects, this.noise),
+      }));
+    this.players = voices(PLAYER_LIVERIES.length);
+    this.others = voices(AUDIO.otherVoices);
   }
 
   setMode(mode: AudioMode): void {
@@ -44,73 +54,103 @@ export class GameAudio {
   }
 
   setEngine(engine: EngineId): void {
-    for (const voice of [this.player, ...this.others]) voice.setEngine(engine);
+    for (const voice of [...this.players, ...this.others]) voice.engine.setEngine(engine);
   }
 
-  /** Call every frame. */
-  update(race: Race, player: number, paused: boolean): void {
+  /** Call every frame. `race` is null in the menus. */
+  update(race: Race | null, paused: boolean): void {
     const now = this.context.currentTime;
     const { mode } = this;
+    const quiet = paused || !race;
     const withEffects = mode === 'all' || mode === 'effects';
     const withMusic = mode === 'all' || mode === 'music';
-    this.effects.gain.setTargetAtTime(withEffects && !paused ? AUDIO.effects : 0, now, 0.05);
-    this.musicBus.gain.setTargetAtTime(withMusic ? AUDIO.music * (paused ? AUDIO.pausedMusic : 1) : 0, now, 0.1);
+    this.effects.gain.setTargetAtTime(withEffects && !quiet ? AUDIO.effects : 0, now, 0.05);
+    this.musicBus.gain.setTargetAtTime(withMusic ? AUDIO.music * (quiet ? AUDIO.pausedMusic : 1) : 0, now, 0.1);
     if (withMusic) this.music.schedule();
-    if (paused) return;
-    this.updateEngines(race, player);
-    this.updateCountdown(race);
+    if (quiet) return;
+    this.updateCars(race);
+    if (race.lights > this.lastLights) this.tone(440, 0.16, 0.25);
+    this.lastLights = race.lights;
   }
 
   /** Call for each event of the simulation. */
-  onEvent(event: RaceEvent, race: Race, player: number): void {
+  onEvent(event: RaceEvent, race: Race): void {
     if (event.type === 'go') this.tone(880, 0.55, 0.3);
-    if (event.type === 'over') return;
     if (!('car' in event)) return;
     const car = race.world.entrants[event.car]?.car;
     if (!car) return;
-    const own = event.car === player;
-    const pan = (car.x / WORLD_WIDTH) * 1.4 - 0.7;
-    // A contact between two cars is reported by both: play it once.
-    if (event.type === 'collision' && (event.other === null || own || (event.other !== player && event.car < event.other))) {
-      const strength = clamp(event.impact / AUDIO.loudImpact, 0.15, 1);
-      this.burst({ from: 900, to: 120, length: 0.22, level: strength * (own ? 0.8 : 0.22), pan });
-    }
+    const own = race.players.includes(event.car);
+    const pan = panOf(car.x);
+    if (event.type === 'collision') this.hit(event, race, own, pan);
     if (event.type === 'boost') this.burst({ from: 500, to: 3800, length: 0.7, level: own ? 0.5 : 0.1, pan });
     if (event.type === 'fault') this.burst({ from: 500, to: 80, length: 0.5, level: 0.4, pan });
+    if (event.type === 'jumpStart') this.tone(196, 0.4, 0.35);
     if (own && event.type === 'lap' && event.best) this.tone(1320, 0.12, 0.12);
     if (own && event.type === 'finish') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 0.22, i * 0.12));
   }
 
-  private updateEngines(race: Race, player: number): void {
-    const { entrants, tuning } = race.world;
-    const me = entrants[player];
-    if (!me) return;
-    const relative = (car: typeof me.car): number => Math.hypot(car.vx, car.vy) / tuning.topSpeed;
-    const load = (car: typeof me.car): number => (car.braking ? 0.1 : car.boostLeft > 0 ? 1 : 0.7);
-    const pan = (x: number): number => (x / WORLD_WIDTH) * 1.4 - 0.7;
-    this.player.update(relative(me.car), load(me.car), AUDIO.playerEngine, pan(me.car.x) * 0.5);
+  private hit(event: Extract<RaceEvent, { type: 'collision' }>, race: Race, own: boolean, pan: number): void {
+    // Two cars usually both report their contact, but not always: play whichever comes first.
+    const pair = event.other === null ? `${event.car}` : [event.car, event.other].sort().join('-');
+    const now = this.context.currentTime;
+    if (event.other !== null && pair === this.lastHit.pair && now - this.lastHit.time < 0.05) return;
+    this.lastHit = { pair, time: now };
+    const withPlayer = own || (event.other !== null && race.players.includes(event.other));
+    const volume = withPlayer ? AUDIO.playerImpact : AUDIO.otherImpact * this.nearness(race, event.car);
+    playImpact(this.context, this.effects, this.noise, {
+      strength: impactStrength(event.impact),
+      wall: event.other === null,
+      volume,
+      pan,
+    });
+  }
 
+  /** 1 next to a player's car, fading with distance. */
+  private nearness(race: Race, index: number): number {
+    return 1 / (1 + this.distanceToPlayers(race, index) / AUDIO.halfDistance);
+  }
+
+  private distanceToPlayers(race: Race, index: number): number {
+    const { entrants } = race.world;
+    const car = entrants[index]?.car;
+    if (!car) return Infinity;
+    return Math.min(
+      ...race.players.map((p) => {
+        const mine = entrants[p]?.car;
+        return mine ? Math.hypot(mine.x - car.x, mine.y - car.y) : Infinity;
+      }),
+    );
+  }
+
+  private updateCars(race: Race): void {
+    const { entrants, tuning } = race.world;
+    const speed = (car: CarState): number => Math.hypot(car.vx, car.vy) / tuning.topSpeed;
+    const load = (car: CarState): number => (car.braking ? 0.1 : car.boostLeft > 0 ? 1 : 0.7);
+    const play = (voice: (typeof this.players)[number], car: CarState | undefined, engine: number, tyres: number, tone = 1): void => {
+      if (!car) {
+        voice.engine.update(0, 0, 0, 0);
+        voice.tyres.update(0, 0, 0, 0);
+        return;
+      }
+      const loose = car.surface === 'grass' || car.surface === 'gravel';
+      voice.engine.update(speed(car) * tone, load(car), engine, panOf(car.x));
+      voice.tyres.update(squealAmount(car), loose ? Math.min(1, speed(car) * 2) : 0, tyres, panOf(car.x));
+    };
+    // More players, softer engines: together they stay as loud as one.
+    const share = 1 / Math.sqrt(Math.max(1, race.players.length));
+    this.players.forEach((voice, i) => {
+      play(voice, entrants[race.players[i] ?? -1]?.car, AUDIO.playerEngine * share, share, 1 - 0.03 * i);
+    });
     const nearest = entrants
-      .filter((e, i) => i !== player && !e.out)
-      .map(({ car }) => ({ car, distance: Math.hypot(car.x - me.car.x, car.y - me.car.y) }))
+      .map((entrant, i) => ({ entrant, i, distance: this.distanceToPlayers(race, i) }))
+      .filter(({ entrant, i }) => !entrant.out && !race.players.includes(i))
       .sort((a, b) => a.distance - b.distance);
     this.others.forEach((voice, i) => {
       const other = nearest[i];
-      if (!other) return voice.update(0, 0, 0, 0);
-      const volume = AUDIO.otherEngine / (1 + other.distance / AUDIO.halfDistance);
+      const near = other ? this.nearness(race, other.i) : 0;
       // Slightly different engines, or the voices would merge into one.
-      voice.update(relative(other.car) * (0.94 + 0.05 * i), load(other.car), volume, pan(other.car.x));
+      play(voice, other?.entrant.car, AUDIO.otherEngine * near, 0.5 * near, 0.94 + 0.05 * i);
     });
-
-    const onTarmac = me.car.surface === 'asphalt' || me.car.surface === 'curb';
-    const squeal = onTarmac ? clamp((me.car.slide - 18) / 90, 0, 1) : 0;
-    this.skid.gain.setTargetAtTime(squeal * AUDIO.skid, this.context.currentTime, 0.04);
-  }
-
-  private updateCountdown(race: Race): void {
-    const count = race.phase === 'countdown' ? Math.ceil(-race.time) : 0;
-    if (count > 0 && count !== this.lastCount) this.tone(440, 0.16, 0.25);
-    this.lastCount = count;
   }
 
   private tone(frequency: number, length: number, level: number, delay = 0): void {
@@ -124,7 +164,7 @@ export class GameAudio {
     osc.stop(start + length * 1.6);
   }
 
-  /** Filtered noise sweeping between two frequencies: hits, boost, breakdowns. */
+  /** Filtered noise sweeping between two frequencies: boost, breakdowns. */
   private burst(o: { from: number; to: number; length: number; level: number; pan: number }): void {
     const now = this.context.currentTime;
     const source = new AudioBufferSourceNode(this.context, { buffer: this.noise });

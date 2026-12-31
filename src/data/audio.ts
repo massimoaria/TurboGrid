@@ -3,18 +3,28 @@ export const AUDIO = {
   master: 0.8,
   effects: 0.75,
   music: 0.3,
-  /** Music level while the game is paused, relative to normal. */
+  /** Music level in the menus and during a pause, relative to normal. */
   pausedMusic: 0.35,
   playerEngine: 0.12,
   /** Engines of the opponents, at zero distance. */
   otherEngine: 0.07,
-  /** Opponents heard at the same time: the nearest to the player. */
+  /** Opponents heard at the same time: the nearest to a player. */
   otherVoices: 3,
-  /** Distance at which an opponent's engine is half as loud (u). */
+  /** Distance at which another car is half as loud (u). */
   halfDistance: 170,
-  skid: 0.14,
-  /** Impact speed that gives the loudest hit (u/s). */
-  loudImpact: 260,
+
+  /** Tyre squeal of a player's car in a full slide. */
+  skid: 0.75,
+  /** Sideways speed at which the squeal starts and at which it is loudest (u/s). */
+  skidFrom: 5,
+  skidFull: 45,
+  /** Wheels on sand, grass or gravel. */
+  rumble: 0.35,
+  /** Hits involving a player, and hits between opponents at zero distance. */
+  playerImpact: 0.9,
+  otherImpact: 0.4,
+  /** Impact speed, above the lightest contact, that gives the loudest hit (u/s). */
+  loudImpact: 170,
 };
 
 export const AUDIO_MODES = ['all', 'effects', 'music', 'off'] as const;
