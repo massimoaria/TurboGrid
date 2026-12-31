@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { withAssist } from '../src/ai/assist';
 import { createField } from '../src/ai/field';
-import { DIFFICULTIES } from '../src/data/difficulty';
+import { DIFFICULTIES, DIFFICULTY_IDS } from '../src/data/difficulty';
 import { CAR_COUNT } from '../src/data/race';
 import { DEFAULT_TUNING as T } from '../src/data/tuning';
 import { IDLE } from '../src/sim/car';
@@ -38,13 +38,12 @@ describe('breakdowns', () => {
     expect(race.standings).toEqual([1, 0]);
   });
 
-  it('strike AI cars now and then, never humans', () => {
+  it('strike AI cars now and then', () => {
     let [losses, retirements] = [0, 0];
     const fields = 200;
     for (let seed = 0; seed < fields; seed++) {
       const field = createField({ track, lines, difficulty: DIFFICULTIES.pro, seed, humans: [() => IDLE] });
-      expect(field[CAR_COUNT - 1]!.faults).toBeUndefined();
-      for (const { faults = [] } of field) {
+      for (const { faults = [] } of field.filter((e) => !e.human)) {
         for (const f of faults) if (f.kind === 'retirement') retirements++;
           else losses++;
       }
@@ -54,6 +53,20 @@ describe('breakdowns', () => {
     expect(retirements / fields).toBeGreaterThan(0.25);
     expect(retirements / fields).toBeLessThan(1);
   });
+
+  it('make humans lose power for 3 s, more often at the higher levels, and nothing else', () => {
+    const races = 1500;
+    const shares = DIFFICULTY_IDS.map((id) => {
+      let hit = 0;
+      for (let seed = 0; seed < races; seed++) {
+        const faults = createField({ track, lines, difficulty: DIFFICULTIES[id], seed, humans: [() => IDLE] }).at(-1)!.faults!;
+        for (const f of faults) expect(f).toMatchObject({ kind: 'powerLoss', duration: 3 });
+        hit += faults.length;
+      }
+      return hit / races;
+    });
+    [0.1, 0.125, 0.15, 0.175, 0.2].forEach((chance, i) => expect(Math.abs(shares[i]! - chance)).toBeLessThan(0.03));
+  }, 30_000);
 
   it('always lead to a complete classification', () => {
     for (const seed of [1, 2, 3, 4]) {

@@ -42,7 +42,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Difficoltà rifatta** dopo la prova dell'utente (suo miglior giro 12,58, vicino al passo del vecchio livello Base): i livelli agiscono anche sui rettilinei, il passo dei piloti è più vario ai livelli bassi e l'IA aspetta chi resta indietro. Valori in `data/difficulty.ts`. Si parte da Base.
 - Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s (prima della modifica della fase 4), Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
 - **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; ognuno sceglie i propri nella schermata di ingresso. Modificano solo il comando, non la fisica. L'aiuto allo sterzo si attiva solo quando il giocatore sterza dalla parte giusta e svanisce in 1 s: prima guidava da solo (nota dell'utente). Regolazione: `assistFade` in `data/ai.ts` e `steering` in `data/difficulty.ts`.
-- **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
+- **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Per gli umani c'è solo il calo di potenza (richiesta successiva dell'utente): 3 s, al massimo uno per gara, con probabilità per gara dal 10% (Base) al 20% (Super Pro), uguale per 5, 10 o 15 giri. Valori `humanPowerLoss` in `data/difficulty.ts` e `humanPowerLossTime` in `data/incidents.ts`.
 
 - **Difficoltà approvata dall'utente** (31/12/2026).
 - **Durata:** 5, 10 o 15 giri. Cariche boost e imprevisti crescono in proporzione (riferimento: 5 giri).
@@ -69,6 +69,8 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Sorpassi fra IA:** le auto si somigliano troppo per passarsi, quindi la griglia decideva la gara. Ora un pilota IA con dietro un'altra IA più veloce resiste 0,8-3 s, poi allarga e rallenta un momento. Con un umano dietro non lo fa. Valori `pressureGap`, `patience`, `pressedTime`, `pressedPace` in `data/ai.ts`.
 - **Intermedio più lento in curva** (75% invece di 82%): il giocatore occasionale simulato arrivava 10°-11°.
 
+- **Ambienti delle piste** (anticipati dalla fase 6: per l'utente gli oggetti attorno al tracciato "non hanno alcun significato"): ogni tema è composto a mano in `render/scenery/places.ts`, con oggetti in `buildings.ts` e `nature.ts`. `site.ts` tiene la mappa dello spazio libero, così nulla finisce sulla pista. Tutto è disegnato una volta sola. Asfalto con grana, traiettoria gommata, caselle di griglia e gomme all'esterno delle curve.
+
 ## Problemi aperti
 
 - Bilanciamento auto a Pro, 400 gare: ogni modello vince fra il 13% e il 21%. Agli altri livelli non è stato misurato.
@@ -79,7 +81,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
 - Fra sole IA in campionato la pole vince circa il 30% delle gare (prima quasi il 60%). Il campione dipende poco dal talento del pilota: da rivedere in fase 7.
-- Fps non rimisurati dopo la fase 5.
+- Con i nuovi ambienti: 8,3 ms per fotogramma (mediana), circa 10-11 ms nei casi peggiori, su questo Mac.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.

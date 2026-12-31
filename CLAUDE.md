@@ -164,11 +164,13 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 | Uscite di pista per auto e per gara | 0,35 | 0,30 | 0,25 | 0,20 | 0,12 |
 | Attesa di chi è indietro | 14% | 8% | 3% | No | No |
 | Rincorsa di chi è davanti | 3% | 3% | 2% | No | No |
+| Calo di potenza dell'umano, per gara | 10% | 12,5% | 15% | 17,5% | 20% |
 | Aiuti all'umano | Sterzo e frenata | Frenata leggera | No | No | No |
 
 - La compensazione del distacco modifica la velocità che l'IA *cerca* di tenere, mai i limiti fisici dell'auto.
 - **L'IA non bara**, nemmeno a Super Pro: stessa fisica, stesso boost, stesse regole.
-- **Imprevisti dell'IA:** ogni tanto le auto guidate dal PC escono di pista, hanno un calo di potenza temporaneo o si ritirano per guasto. Mai le auto degli umani. Un'auto ritirata accosta, non ostacola nessuno e viene classificata in fondo.
+- **Imprevisti dell'IA:** ogni tanto le auto guidate dal PC escono di pista, hanno un calo di potenza temporaneo o si ritirano per guasto. Un'auto ritirata accosta, non ostacola nessuno e viene classificata in fondo.
+- **Calo di potenza per gli umani:** in ogni gara ciascun giocatore ha una probabilità di perdere potenza per 3 s, poi il motore si riprende. Mai ritiri né uscite di pista decise dal gioco.
 - Base deve essere vincibile da chi gioca per la prima volta, anche da ragazzini senza esperienza, con gli aiuti attivi; Super Pro deve impegnare un giocatore esperto.
 - Gli aiuti correggono i comandi del giocatore, non guidano al suo posto: senza sterzare l'auto deve uscire di pista. Si possono disattivare. Con più giocatori la difficoltà è comune, gli aiuti sono individuali.
 

@@ -138,6 +138,7 @@ export class RaceView {
       return race.time - finished < FINISH_MESSAGE_TIME ? `${t('finished')} ${place}°` : '';
     }
     if (race.world.entrants[player]?.wrongWay) return t('wrongWay');
+    if (race.world.entrants[player]?.fault) return t('powerLoss');
     const record = this.recordAt.get(player);
     return record !== undefined && race.time - record < RECORD_MESSAGE_TIME ? t('newRecord') : '';
   }

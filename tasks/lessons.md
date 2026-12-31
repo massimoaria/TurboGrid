@@ -14,3 +14,4 @@
 - **Un comando che apre un programma di sistema può restare appeso** (anteprime di macOS): per vedere un disegno usare il browser.
 - **Prima di correggere, isolare la causa con un esperimento piccolo.** Tre modifiche a intuito sui sorpassi non hanno cambiato nulla; una prova con due sole auto ha mostrato subito che su quattro piste la più veloce non passava mai.
 - **Cambiare i sorpassi cambia il bilanciamento.** Quando il più veloce passa davvero, piccole differenze fra le auto decidono la gara: rimisurare modelli e livelli di difficoltà.
+- **Decorare non è riempire.** Forme generiche sparse a caso sembrano senza senso: comporre un luogo riconoscibile (punti di riferimento, strade, acqua), poi riempire i vuoti.

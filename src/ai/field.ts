@@ -65,10 +65,19 @@ function planFaults(rng: () => number, length: number): PlannedFault[] {
   return planned.sort((a, b) => a.at - b.at);
 }
 
+/** At most one short loss of power per race, however long it is. */
+function planHumanFaults(rng: () => number, chance: number): PlannedFault[] {
+  const [from, to] = INCIDENTS.window;
+  if (rng() >= chance) return [];
+  return [{ kind: 'powerLoss', at: from + (to - from) * rng(), duration: INCIDENTS.humanPowerLossTime }];
+}
+
 /** Fills the grid: AI drivers in random order, then the humans. Or as given, in a championship. */
 export function createField(options: FieldOptions): FieldEntry[] {
   const { track, lines, difficulty, seed, humans, grid, laps = REFERENCE_LAPS, faults = true } = options;
   const rng = createRng(seed);
+  // Separate, so the luck of the humans does not change the race of the others.
+  const humanLuck = createRng(seed ^ 0x5f3759df);
   const ai = (personality: DriverDef['personality'], form: number): Controller =>
     createAiDriver({ track, lines, difficulty, personality, form, seed: Math.floor(rng() * 2 ** 31) });
 
@@ -85,7 +94,8 @@ export function createField(options: FieldOptions): FieldEntry[] {
   const createPlayer = ({ controller, model, color, name }: HumanEntry, player: number, stats: CarSpec): FieldEntry => {
     const livery = playerLivery(player, color);
     const calm = ai({ aggression: 0, consistency: 1, boostEagerness: 0 }, 0);
-    return { controller, coolDown: calm, human: true, player, model, stats, livery, name: name || livery.code };
+    const planned = faults ? planHumanFaults(humanLuck, difficulty.humanPowerLoss) : [];
+    return { controller, coolDown: calm, human: true, player, model, stats, livery, name: name || livery.code, faults: planned };
   };
 
   const players = humans.slice(0, MAX_PLAYERS).map((human, slot): HumanEntry =>

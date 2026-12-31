@@ -26,6 +26,8 @@ export interface Difficulty {
   waitForHumans: number;
   /** How much it speeds up when they are ahead (share), within the limits of the car. */
   chaseHumans: number;
+  /** Chance per race, for each human, that the engine loses power for a while. */
+  humanPowerLoss: number;
   assist: Assist;
 }
 
@@ -43,6 +45,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 0,
     waitForHumans: 0.14,
     chaseHumans: 0.03,
+    humanPowerLoss: 0.1,
     assist: { steering: 0.85, braking: 1 },
   },
   intermediate: {
@@ -55,6 +58,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 0.35,
     waitForHumans: 0.08,
     chaseHumans: 0.03,
+    humanPowerLoss: 0.125,
     assist: { steering: 0, braking: 0.6 },
   },
   advanced: {
@@ -67,6 +71,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 0.65,
     waitForHumans: 0.03,
     chaseHumans: 0.02,
+    humanPowerLoss: 0.15,
     assist: NO_ASSIST,
   },
   pro: {
@@ -79,6 +84,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 0.85,
     waitForHumans: 0,
     chaseHumans: 0,
+    humanPowerLoss: 0.175,
     assist: NO_ASSIST,
   },
   superPro: {
@@ -91,6 +97,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 1,
     waitForHumans: 0,
     chaseHumans: 0,
+    humanPowerLoss: 0.2,
     assist: NO_ASSIST,
   },
 };

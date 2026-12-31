@@ -1,7 +1,10 @@
-import { Container, Graphics } from 'pixi.js';
+import { BlurFilter, Container, Graphics } from 'pixi.js';
 import { createRng } from '../core/rng';
-import { CURB_WIDTH, HUD_HEIGHT, WALL_THICKNESS, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
-import { locate, type Track, type TrackSample } from '../sim/track';
+import { CAR_COUNT, GRID } from '../data/race';
+import { CURB_WIDTH, WALL_THICKNESS, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { pointAt, sampleAt, type Track, type TrackSample } from '../sim/track';
+import { PLACES } from './scenery/places';
+import { Site } from './scenery/site';
 import { THEMES, type Theme } from './themes';
 
 /** Samples per curb block. */
@@ -12,6 +15,13 @@ const SHADOW = 0x000000;
 const WET = 0x6fb4e8;
 /** Samples between two lamps. */
 const LAMP_EVERY = 22;
+
+/** Bends tighter than this have tyres behind the wall (1/u). */
+const TYRE_CURVATURE = 1 / 230;
+const SHADOW_ALPHA = 0.34;
+/** The racing line cuts the bends: lateral shift for each unit of curvature, and samples it is smoothed over. */
+const LINE_CUT = 5200;
+const LINE_WINDOW = 14;
 
 type Side = 1 | -1;
 
@@ -90,7 +100,7 @@ function drawWalls(g: Graphics, run: readonly TrackSample[], theme: Theme): void
 }
 
 /** Road, ground beside it, curbs and walls along a run of samples. */
-function drawRoad(g: Graphics, run: readonly TrackSample[], theme: Theme): void {
+function drawRoad(g: Graphics, run: readonly TrackSample[], theme: Theme, rng: () => number): void {
   g.poly(band(run, (s) => -s.wallLeft, (s) => s.wallRight)).fill(theme.groundDark);
   for (const [k, side] of [[0, -1], [1, 1]] as const) {
     const wall: Offset = (s) => side * (side < 0 ? s.wallLeft : s.wallRight);
@@ -99,15 +109,47 @@ function drawRoad(g: Graphics, run: readonly TrackSample[], theme: Theme): void 
   drawWalls(g, run, theme);
   drawCurbs(g, run, theme);
   g.poly(band(run, (s) => -s.halfWidth, (s) => s.halfWidth)).fill(theme.asphalt);
-  for (const [width, alpha] of [
-    [30, 0.18],
-    [16, 0.22],
-  ] as const) {
-    g.poly(band(run, () => -width, () => width)).fill({ color: theme.racingLine, alpha });
-  }
+  drawAsphalt(g, run, theme, rng);
   for (const [k, side] of [[0, -1], [1, 1]] as const) drawWet(g, run, k, side);
   for (const side of [1, -1] as Side[]) {
     g.poly(band(run, (s) => side * (s.halfWidth - 4), (s) => side * (s.halfWidth - 1))).fill(theme.edge);
+  }
+}
+
+/** Grain, seams and the rubber left on the racing line. */
+function drawAsphalt(g: Graphics, run: readonly TrackSample[], theme: Theme, rng: () => number): void {
+  const n = run.length;
+  const closed = run[0] === run[n - 1];
+  const at = (i: number): TrackSample => run[closed ? (i + n - 1) % (n - 1) : Math.min(n - 1, Math.max(0, i))] as TrackSample;
+  const line = new Map<TrackSample, number>();
+  run.forEach((s, i) => {
+    let sum = 0;
+    for (let k = -LINE_WINDOW; k <= LINE_WINDOW; k++) sum += at(i + k).curvature;
+    const limit = s.halfWidth - 30;
+    line.set(s, Math.max(-limit, Math.min(limit, (LINE_CUT * sum) / (2 * LINE_WINDOW + 1))));
+  });
+  for (const [width, alpha] of [[34, 0.13], [25, 0.14], [16, 0.16]] as const) {
+    g.poly(band(run, (s) => (line.get(s) ?? 0) - width, (s) => (line.get(s) ?? 0) + width)).fill({ color: theme.racingLine, alpha });
+  }
+  for (const tyre of [-8, 8]) {
+    g.poly(band(run, (s) => (line.get(s) ?? 0) + tyre - 2.6, (s) => (line.get(s) ?? 0) + tyre + 2.6)).fill({ color: theme.racingLine, alpha: 0.4 });
+  }
+  for (let i = 0; i < n * 7; i++) {
+    const s = run[Math.floor(rng() * n)] as TrackSample;
+    const [x, y] = edge(s, (rng() * 2 - 1) * (s.halfWidth - 5));
+    const size = 0.8 + rng() * 1.3;
+    g.rect(x + s.tx * rng() * 8, y + s.ty * rng() * 8, size, size).fill({ color: rng() > 0.5 ? 0xffffff : 0x000000, alpha: 0.13 });
+  }
+}
+
+/** Boxes painted where the cars start. */
+function drawGrid(g: Graphics, track: Track): void {
+  for (let i = 0; i < CAR_COUNT; i++) {
+    const progress = track.length - (GRID.firstSlot + i * GRID.spacing);
+    const { x, y } = pointAt(track, progress, i % 2 === 0 ? -GRID.lateral : GRID.lateral);
+    const { tx, ty } = sampleAt(track, progress);
+    const at = (along: number, side: number): [number, number] => [x + tx * along - ty * side, y + ty * along + tx * side];
+    g.moveTo(...at(10, -13)).lineTo(...at(25, -13)).lineTo(...at(25, 13)).lineTo(...at(10, 13)).stroke({ color: 0xffffff, width: 2, alpha: 0.75 });
   }
 }
 
@@ -151,27 +193,27 @@ function drawStartLine(g: Graphics, track: Track): void {
   }
 }
 
-function drawScenery(g: Graphics, track: Track, theme: Theme, rng: () => number): void {
-  const placed: [number, number][] = [];
-  for (let tries = 0; tries < 2500 && placed.length < theme.count; tries++) {
-    const x = theme.room * 0.6 + rng() * (WORLD_WIDTH - theme.room * 1.2);
-    const y = HUD_HEIGHT + theme.room * 0.6 + rng() * (WORLD_HEIGHT - HUD_HEIGHT - theme.room * 1.2);
-    const near = locate(track, x, y);
-    const wall = near.lateral > 0 ? near.sample.wallRight : near.sample.wallLeft;
-    if (Math.hypot(near.sample.x - x, near.sample.y - y) < wall + theme.room) continue;
-    if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < theme.room * 1.35)) continue;
-    placed.push([x, y]);
-    theme.scenery(g, x, y, rng);
-  }
+/** Piles of tyres behind the walls, on the outside of the bends. */
+function drawTyres(site: Site, track: Track, theme: Theme): void {
+  track.samples.forEach((s, i) => {
+    if (Math.abs(s.curvature) < TYRE_CURVATURE || s.level > 0) return;
+    const side = s.curvature > 0 ? -1 : 1;
+    const wall = side < 0 ? s.wallLeft : s.wallRight;
+    const [x, y] = edge(s, side * (wall + WALL_THICKNESS + 7));
+    site.shadow.circle(x + 3, y + 4, 6).fill(0);
+    site.props.circle(x, y, 6).fill(i % 8 < 4 ? 0x26272c : theme.wallAlt).circle(x, y, 3.4).fill(0x0f1013).circle(x, y, 2).fill(0x4a4b52);
+  });
 }
 
 /** Draws once and keeps the result as a texture. */
-function bake(g: Graphics): Container {
+function bake(...layers: Container[]): Container {
   const view = new Container();
   // Clip what is drawn across the edges, or it would show in the letterbox bars.
   const clip = new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(0xffffff);
-  g.mask = clip;
-  view.addChild(g, clip);
+  const content = new Container();
+  content.addChild(...layers);
+  content.mask = clip;
+  view.addChild(content, clip);
   view.cacheAsTexture({ resolution: Math.min(2, window.devicePixelRatio || 1), antialias: true });
   return view;
 }
@@ -186,24 +228,38 @@ export interface TrackView {
 export function createTrackView(track: Track): TrackView {
   const theme = THEMES[track.theme];
   const rng = createRng(1);
-  const g = new Graphics();
-  drawGround(g, theme, rng);
-  drawScenery(g, track, theme, rng);
+  const site = new Site(track, rng);
+  drawGround(site.ground, theme, rng);
+  PLACES[track.theme](site);
+  drawTyres(site, track, theme);
+  const verge = (s: TrackSample): number => WALL_THICKNESS + (s.level > 0 ? 0 : 14);
   const loop = [...track.samples, track.samples[0] as TrackSample];
+  // In short pieces: inside tight bends the outline of a long one would cross itself.
+  for (let i = 0; i + 1 < loop.length; i += 3) {
+    site.ground.poly(band(loop.slice(i, i + 5), (s) => -s.wallLeft - verge(s), (s) => s.wallRight + verge(s))).fill(theme.apron);
+  }
+  site.shadow.alpha = SHADOW_ALPHA;
+  site.shadow.filters = [new BlurFilter({ strength: 2, quality: 3 })];
+  site.glow.blendMode = 'add';
+  site.glow.filters = [new BlurFilter({ strength: 9, quality: 4 })];
+
+  const g = new Graphics();
   const [deck] = runs(track.samples, (s) => s.level > 0);
   // The part under the bridge is drawn last, or the ground of the ramps would cover it.
   if (deck) {
-    drawRoad(g, deck, theme);
-    for (const run of runs(track.samples, (s) => s.level === 0)) drawRoad(g, run, theme);
-  } else drawRoad(g, loop, theme);
+    drawRoad(g, deck, theme, rng);
+    for (const run of runs(track.samples, (s) => s.level === 0)) drawRoad(g, run, theme, rng);
+  } else drawRoad(g, loop, theme, rng);
+  drawGrid(g, track);
   drawStartLine(g, track);
   if (theme.lamps) drawLamps(g, track.samples, theme.lamps);
-  if (!deck) return { ground: bake(g), bridge: null };
+  const ground = bake(site.ground, site.shadow, site.props, site.glow, g);
+  if (!deck) return { ground, bridge: null };
 
   const b = new Graphics();
   // The shadow is widest in the middle, where the bridge is highest.
   const height = (s: TrackSample): number => 16 * Math.sin((Math.PI * deck.indexOf(s)) / (deck.length - 1));
   b.poly(band(deck, (s) => -s.wallLeft, (s) => s.wallRight + WALL_THICKNESS + height(s))).fill({ color: SHADOW, alpha: 0.35 });
-  drawRoad(b, deck, theme);
-  return { ground: bake(g), bridge: bake(b) };
+  drawRoad(b, deck, theme, rng);
+  return { ground, bridge: bake(b) };
 }

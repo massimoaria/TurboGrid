@@ -102,6 +102,8 @@ Obiettivo: completare una gara di 5 giri contro 11 IA.
 - [x] Premiazione con podio
 - [x] Sorpassi fra IA e bilanciamento delle auto (la pole decideva le gare)
 - [x] Lint, build, 138 test, campionato provato nel browser fino alla premiazione
+- [x] Calo di potenza anche per gli umani (richiesta dell'utente)
+- [x] Ambienti delle otto piste rifatti (richiesta dell'utente, anticipo della fase 6)
 - [ ] **Stop: prova dell'utente**
 
 Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i risultati dalla 3 alla 7 inseriti direttamente; il campionato completo di 8 gare con ripresa è coperto dai test.
