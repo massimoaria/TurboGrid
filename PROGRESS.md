@@ -41,7 +41,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - L'IA usa solo il comando `{ throttle, brake, steer, boost }`. Il suo profilo di velocità contiene curve e frenate ma non l'accelerazione: quella la decide la fisica, altrimenti il pilota si tratterrebbe durante boost e scia.
 - **Difficoltà rifatta** dopo la prova dell'utente (suo miglior giro 12,58, vicino al passo del vecchio livello Base): i livelli agiscono anche sui rettilinei, il passo dei piloti è più vario ai livelli bassi e l'IA aspetta chi resta indietro. Valori in `data/difficulty.ts`. Si parte da Base.
 - Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s, Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
-- **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; ognuno sceglie i propri nella schermata di ingresso. Modificano solo il comando, non la fisica.
+- **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; ognuno sceglie i propri nella schermata di ingresso. Modificano solo il comando, non la fisica. L'aiuto allo sterzo si attiva solo quando il giocatore sterza dalla parte giusta e svanisce in 1 s: prima guidava da solo (nota dell'utente). Regolazione: `assistFade` in `data/ai.ts` e `steering` in `data/difficulty.ts`.
 - **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
 
 - **Difficoltà approvata dall'utente** (31/12/2026).
@@ -62,7 +62,6 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
 - **Chi parte in pole vince troppo spesso fra le IA** (50-60% delle gare sull'Ovale, oltre 80% a Super Pro): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
 - Le zone bagnate e di ghiaia hanno già la fisica ma nessuna pista le usa: arrivano con le piste della fase 4.
-- **Aiuti di Base forse troppo forti:** nella prova a 4, tenere premuto solo il gas con gli aiuti bastava per arrivare nei primi quattro. Da decidere con l'utente se ridurli.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.

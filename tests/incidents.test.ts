@@ -74,8 +74,26 @@ describe('driving aids', () => {
     return race.world.entrants[0]!.lap.completed;
   };
 
-  it('at Base carry even a flat-out beginner around the track', () => {
-    expect(lapsIn(withAssist(flatOut, DIFFICULTIES.base.assist, track, ideal, T), 70)).toBeGreaterThanOrEqual(3);
+  /** Steers the right way, but late and only with full left or right, like a child on a keyboard. */
+  const beginner = (): Controller => {
+    const late: number[] = [];
+    return (race, i) => {
+      const { steer } = autopilot(race.world, i);
+      late.push(Math.abs(steer) > 0.4 ? Math.sign(steer) : 0);
+      return { ...IDLE, throttle: 1, steer: late.length > 30 ? late.shift()! : 0 };
+    };
+  };
+  const base = (controller: Controller): Controller => withAssist(controller, DIFFICULTIES.base.assist, track, ideal, T);
+
+  it('at Base never drive for someone who does not steer', () => {
+    expect(lapsIn(base(() => IDLE), 20)).toBeLessThanOrEqual(0);
+    expect(lapsIn(base(flatOut), 70)).toBeLessThanOrEqual(lapsIn(flatOut, 70));
+  });
+
+  it('at Base help a beginner who steers late', () => {
+    const helped = lapsIn(base(beginner()), 70);
+    expect(helped).toBeGreaterThanOrEqual(3);
+    expect(helped).toBeGreaterThan(lapsIn(beginner(), 70));
   });
 
   it('do nothing at the higher levels', () => {

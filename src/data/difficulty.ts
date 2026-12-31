@@ -43,7 +43,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     boostSkill: 0,
     waitForHumans: 0.14,
     chaseHumans: 0.03,
-    assist: { steering: 0.7, braking: 1 },
+    assist: { steering: 0.85, braking: 1 },
   },
   intermediate: {
     speedQuota: 0.8,

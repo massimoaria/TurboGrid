@@ -7,3 +7,4 @@
 - **Un parametro può non avere effetto sulla pista in uso** (la quota in curva sull'ovale veloce): misurarlo.
 - **Suoni:** un'onda semplice con il tono che sale sembra una moto o un ronzio. Per un'auto servono gli scoppi irregolari dei cilindri, le risonanze e marce lunghe. Non potendo ascoltare, offrire più varianti confrontabili al volo.
 - **Soglie di suoni ed effetti:** misurare prima i valori reali in gara (qui scivolata e forza degli urti), poi tarare. Una soglia scelta a intuito aveva reso le derapate mute.
+- **Aiuti alla guida:** devono completare l'azione del giocatore, mai sostituirla. Provare sempre anche il caso "nessuno tocca lo sterzo", non solo se i principianti vanno bene.

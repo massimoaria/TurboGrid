@@ -29,4 +29,9 @@ export const AI = {
   boostSoloDelay: 0.12,
   /** How far ahead a car is worth attacking with a boost (u). */
   boostAttackRange: 190,
+
+  /** Steering input from which the steering aid works in full (0..1). */
+  assistFullTouch: 0.4,
+  /** How long the steering aid takes to fade once the driver lets go (s). */
+  assistFade: 1,
 };

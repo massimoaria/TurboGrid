@@ -170,7 +170,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 - **L'IA non bara**, nemmeno a Super Pro: stessa fisica, stesso boost, stesse regole.
 - **Imprevisti dell'IA:** ogni tanto le auto guidate dal PC escono di pista, hanno un calo di potenza temporaneo o si ritirano per guasto. Mai le auto degli umani. Un'auto ritirata accosta, non ostacola nessuno e viene classificata in fondo.
 - Base deve essere vincibile da chi gioca per la prima volta, anche da ragazzini senza esperienza, con gli aiuti attivi; Super Pro deve impegnare un giocatore esperto.
-- Gli aiuti si possono disattivare. Con più giocatori la difficoltà è comune, gli aiuti sono individuali.
+- Gli aiuti correggono i comandi del giocatore, non guidano al suo posto: senza sterzare l'auto deve uscire di pista. Si possono disattivare. Con più giocatori la difficoltà è comune, gli aiuti sono individuali.
 
 ## 8. Regole di gara
 
