@@ -51,7 +51,8 @@ async function launch(name, port) {
   };
   for (let i = 0; i < 60 && !(await run('document.querySelector("canvas") !== null')); i++) await wait(500);
   await wait(2000);
-  return { run, key, errors, screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data.length, quit: () => (child.kill(), ended) };
+  const shrink = () => send('Emulation.setDeviceMetricsOverride', { width: 320, height: 180, deviceScaleFactor: 1, mobile: false });
+  return { run, key, errors, shrink, screenshot: async () => (await send('Page.captureScreenshot', { format: 'png' })).data.length, quit: () => (child.kill(), ended) };
 }
 
 function check(what, ok) {
@@ -67,6 +68,9 @@ try {
   await one.key('KeyD', 'd');
   check('settings are saved', String(await one.run('localStorage["turboGrid.settings"]')).includes('"track"'));
 
+  // Without a graphics card, two full windows leave no time for the network.
+  await Promise.all([one.shrink(), two.shrink()]);
+  await wait(2000);
   const listen = 'window.seen = []; turboGridLan.listen((e) => seen.push(e));';
   const heard = async (app, type) => {
     for (let i = 0; i < 40; i++) {
@@ -79,7 +83,9 @@ try {
   await one.run(`${listen} turboGridLan.host({ name: turboGridLan.computerName, build: 'x', players: 0 })`);
   await two.run(`${listen} turboGridLan.search()`);
   check('a game is found', (await heard(two, 'found'))?.info.build === 'x');
+  const start = Date.now();
   await two.run('turboGridLan.join("127.0.0.1")');
+  console.log(`     joined in ${Date.now() - start} ms`);
   const peer = (await heard(one, 'open'))?.peer;
   await two.run('turboGridLan.send(0, "hello")');
   check('text arrives', (await heard(one, 'text'))?.text === 'hello');
