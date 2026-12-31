@@ -1,6 +1,7 @@
 import { Container, Graphics, type Text } from 'pixi.js';
 import type { FieldEntry } from '../ai/field';
 import type { AudioMode } from '../data/audio';
+import type { EngineId } from '../data/engines';
 import type { DifficultyId } from '../data/difficulty';
 import { WORLD_WIDTH } from '../data/world';
 import { t, type TextKey } from '../i18n';
@@ -23,6 +24,7 @@ export interface HelpStatus {
   /** `none` when the difficulty does not offer aids. */
   aids: 'on' | 'off' | 'none';
   audio: AudioMode;
+  engine: EngineId;
 }
 
 const AIDS_TEXT = { on: 'aidsOn', off: 'aidsOff', none: 'aidsNone' } as const;
@@ -36,22 +38,23 @@ export class Help {
 
   constructor() {
     this.view.addChild(
-      new Graphics().roundRect(CENTRE - 400, 535, 800, 310, 14).fill(PANEL),
+      new Graphics().roundRect(CENTRE - 400, 535, 800, 326, 14).fill(PANEL),
       centred(t('helpDrive'), 563, 21),
       centred(t('helpBoost'), 594, 21),
       centred(t('helpPadDrive'), 632, 21),
       centred(t('helpPadBoost'), 663, 21),
     );
-    this.choices = [712, 746, 780, 814].map((y) => this.view.addChild(centred('', y, 21, 0xffd84d)));
+    this.choices = [708, 740, 772, 804, 836].map((y) => this.view.addChild(centred('', y, 21, 0xffd84d)));
   }
 
-  update({ difficulty, laps, aids, audio }: HelpStatus): void {
+  update({ difficulty, laps, aids, audio, engine }: HelpStatus): void {
     const length = LENGTH_TEXT[laps];
     const texts = [
       `${t('helpDifficulty')}: ${t(difficulty)}`,
       `${t('helpLaps')}: ${laps}${length ? ` (${t(length)})` : ''}`,
       t(AIDS_TEXT[aids]),
       `${t('helpAudio')}: ${t(AUDIO_TEXT[audio])}`,
+      `${t('helpEngine')}: ${t(engine)}`,
     ];
     texts.forEach((text, i) => {
       const node = this.choices[i];

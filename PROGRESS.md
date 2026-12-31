@@ -3,7 +3,7 @@
 **Fase attuale:** 2 (Gara), completata nel codice. **In attesa della prova dell'utente**: non iniziare la fase 3 prima della conferma.
 Fase 1 (Guida) approvata dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, L numero di giri, H aiuti alla guida, M audio, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
+Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, L numero di giri, H aiuti alla guida, M audio, N suono del motore, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
 
 Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
@@ -47,6 +47,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Durata:** 5, 10 o 15 giri. Cariche boost e imprevisti crescono in proporzione (riferimento: 5 giri).
 - Difficoltà, giri e aiuti si cambiano solo prima del via, in pausa o a gara finita: un tasto sbagliato non butta via la gara. R invece ricomincia sempre.
 - **Audio anticipato dalla fase 6** su richiesta dell'utente: tutto sintetizzato in `src/audio/`, livelli in `data/audio.ts`, brano in `data/music.ts`. Un tasto per tutto / solo effetti / solo musica / spento; i volumi separati arrivano con la schermata delle opzioni.
+- **Motore rifatto:** il primo suonava come una moto (nota dell'utente). Ora si simulano gli scoppi dei cilindri, con risonanze di scarico, aspirazione e 6 marce. Tre motori provvisori (V8, V10, V6 turbo) con il tasto N, valori in `data/engines.ts`: l'utente sceglie a orecchio.
 - Le scelte sono salvate in `localStorage` (`storage/settings.ts`), con controllo dei dati.
 
 ## Problemi aperti

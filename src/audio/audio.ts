@@ -1,4 +1,5 @@
 import { AUDIO, type AudioMode } from '../data/audio';
+import type { EngineId } from '../data/engines';
 import { WORLD_WIDTH } from '../data/world';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
@@ -17,7 +18,7 @@ export class GameAudio {
   private readonly skid: GainNode;
   private lastCount = 0;
 
-  constructor(private readonly context: BaseAudioContext, private mode: AudioMode) {
+  constructor(private readonly context: BaseAudioContext, private mode: AudioMode, engine: EngineId) {
     const limiter = new DynamicsCompressorNode(context, { threshold: -14, ratio: 8 });
     const master = new GainNode(context, { gain: AUDIO.master });
     limiter.connect(master).connect(context.destination);
@@ -28,8 +29,8 @@ export class GameAudio {
 
     this.noise = createNoise(context);
     this.music = new Music(context, this.musicBus);
-    this.player = new EngineVoice(context, this.effects);
-    this.others = Array.from({ length: AUDIO.otherVoices }, () => new EngineVoice(context, this.effects));
+    this.player = new EngineVoice(context, this.effects, this.noise, engine);
+    this.others = Array.from({ length: AUDIO.otherVoices }, () => new EngineVoice(context, this.effects, this.noise, engine));
 
     this.skid = new GainNode(context, { gain: 0 });
     const squeal = new BiquadFilterNode(context, { type: 'bandpass', frequency: 1500, Q: 2.5 });
@@ -40,6 +41,10 @@ export class GameAudio {
 
   setMode(mode: AudioMode): void {
     this.mode = mode;
+  }
+
+  setEngine(engine: EngineId): void {
+    for (const voice of [this.player, ...this.others]) voice.setEngine(engine);
   }
 
   /** Call every frame. */

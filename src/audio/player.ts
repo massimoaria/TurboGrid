@@ -1,4 +1,5 @@
 import type { AudioMode } from '../data/audio';
+import type { EngineId } from '../data/engines';
 import type { Race, RaceEvent } from '../sim/race';
 import { GameAudio } from './audio';
 
@@ -7,7 +8,7 @@ export class AudioPlayer {
   private context: AudioContext | null = null;
   private audio: GameAudio | null = null;
 
-  constructor(private mode: AudioMode) {
+  constructor(private mode: AudioMode, private engine: EngineId) {
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.unlock());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.context?.suspend();
@@ -20,7 +21,7 @@ export class AudioPlayer {
     if (this.mode === 'off' && !this.context) return;
     if (!this.context) {
       this.context = new AudioContext({ latencyHint: 'interactive' });
-      this.audio = new GameAudio(this.context, this.mode);
+      this.audio = new GameAudio(this.context, this.mode, this.engine);
     }
     if (this.context.state !== 'running') void this.context.resume();
   }
@@ -28,6 +29,12 @@ export class AudioPlayer {
   setMode(mode: AudioMode): void {
     this.mode = mode;
     this.audio?.setMode(mode);
+    this.unlock();
+  }
+
+  setEngine(engine: EngineId): void {
+    this.engine = engine;
+    this.audio?.setEngine(engine);
     this.unlock();
   }
 

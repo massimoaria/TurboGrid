@@ -6,6 +6,7 @@ import { AudioPlayer } from './audio/player';
 import { FixedStepper } from './core/loop';
 import { AUDIO_MODES } from './data/audio';
 import { DIFFICULTIES, DIFFICULTY_IDS } from './data/difficulty';
+import { ENGINE_IDS } from './data/engines';
 import { boostChargesFor, LAP_CHOICES } from './data/race';
 import { SUN_OVAL } from './data/tracks/sunOval';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
@@ -61,7 +62,7 @@ async function start(): Promise<void> {
   );
 
   const settings = loadSettings(localStorage);
-  const audio = new AudioPlayer(settings.audio);
+  const audio = new AudioPlayer(settings.audio, settings.engine);
   const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
 
   const helpStatus = (): HelpStatus => {
@@ -121,6 +122,11 @@ async function start(): Promise<void> {
     settings.audio = nextOf(AUDIO_MODES, settings.audio);
     saveSettings(localStorage, settings);
     audio.setMode(settings.audio);
+  });
+  keyboard.onPress('KeyN', () => {
+    settings.engine = nextOf(ENGINE_IDS, settings.engine);
+    saveSettings(localStorage, settings);
+    audio.setEngine(settings.engine);
   });
   document.addEventListener('visibilitychange', () => keyboard.releaseAll());
 

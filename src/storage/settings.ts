@@ -1,5 +1,6 @@
 import { AUDIO_MODES, type AudioMode } from '../data/audio';
 import { DIFFICULTY_IDS, type DifficultyId } from '../data/difficulty';
+import { ENGINE_IDS, type EngineId } from '../data/engines';
 import { DEFAULT_LAPS, LAP_CHOICES } from '../data/race';
 
 export interface Settings {
@@ -7,10 +8,11 @@ export interface Settings {
   laps: number;
   aids: boolean;
   audio: AudioMode;
+  engine: EngineId;
 }
 
 const KEY = 'turboGrid.settings';
-const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: true, audio: 'all' };
+const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: true, audio: 'all', engine: 'v8' };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -30,6 +32,7 @@ export function loadSettings(store: Store): Settings {
     laps: pick(LAP_CHOICES, saved.laps, DEFAULTS.laps),
     aids: pick([true, false], saved.aids, DEFAULTS.aids),
     audio: pick(AUDIO_MODES, saved.audio, DEFAULTS.audio),
+    engine: pick(ENGINE_IDS, saved.engine, DEFAULTS.engine),
   };
 }
 
