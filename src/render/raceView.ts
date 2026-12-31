@@ -33,7 +33,7 @@ export class RaceView {
   private readonly smoke = new Smoke();
   private readonly hud: Hud;
   private readonly banner = new Banner();
-  private readonly menu = new PauseMenu();
+  private readonly menu: PauseMenu;
   private readonly lights = new StartLights();
   private results: Container | null = null;
   private previous: Pose[];
@@ -45,7 +45,10 @@ export class RaceView {
     private readonly settings: Pick<Settings, 'music' | 'engine'>,
     renderer: Renderer,
     private readonly bridge: Container | null,
+    /** Points by place, in a championship. */
+    private readonly points: ((place: number) => number) | null,
   ) {
+    this.menu = new PauseMenu(points !== null);
     const onLevel = (level: number) => (i: number) => race.world.entrants[i]?.position.sample.level === level;
     this.skids = (bridge ? [0, 1] : [0]).map((level) => new SkidMarks(renderer, onLevel(level)));
     this.cars = field.map(({ livery, model, human }) => new CarView(livery, model, human));
@@ -100,7 +103,7 @@ export class RaceView {
     this.banner.show(paused ? (lost ? `P${lostPlayer}: ${t('padLost')}` : t('paused')) : this.message(), lost && paused ? t('padLostHint') : '');
     if (race.players.length > 1) for (const i of race.players) this.cars[i]?.notify(this.playerMessage(i));
     if (race.phase === 'over' && !this.results) {
-      this.results = this.view.addChild(createResults(race, this.field));
+      this.results = this.view.addChild(createResults(race, this.field, this.points));
     }
   }
 

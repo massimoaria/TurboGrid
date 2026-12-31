@@ -23,14 +23,14 @@ export class PauseMenu {
   private readonly audio: Text;
   private readonly engine: Text;
 
-  constructor() {
+  constructor(championship: boolean) {
     this.audio = centred('', 712, 21, 0xffd84d);
     this.engine = centred('', 746, 21, 0xffd84d);
     this.view.addChild(
       new Graphics().roundRect(CENTRE - 360, 545, 720, 232, 14).fill(PANEL),
       centred(t('pauseResume'), 580, 21),
-      centred(t('pauseRestart'), 614, 21),
-      centred(t('pauseSetup'), 648, 21),
+      centred(t(championship ? 'pauseRestartNo' : 'pauseRestart'), 614, 21, championship ? 0xb9bdc9 : undefined),
+      centred(t(championship ? 'pauseLeaveRace' : 'pauseSetup'), 648, 21),
       this.audio,
       this.engine,
     );
@@ -98,7 +98,8 @@ export class Banner {
   }
 }
 
-export function createResults(race: Race, field: readonly FieldEntry[]): Container {
+/** `points`, by place, only in a championship. */
+export function createResults(race: Race, field: readonly FieldEntry[], points: ((place: number) => number) | null): Container {
   const view = new Container();
   const [left, top, width, row] = [CENTRE - 400, 405, 800, 31];
   view.addChild(
@@ -106,7 +107,7 @@ export function createResults(race: Race, field: readonly FieldEntry[]): Contain
     centred(t('results'), top + 30, 28),
     createText(t('total'), left + 400, top + 48, 13, 0x9a9eab),
     createText(t('best'), left + 540, top + 48, 13, 0x9a9eab),
-    createText(t('gained'), left + 700, top + 48, 13, 0x9a9eab),
+    createText(t(points ? 'points' : 'gained'), left + 700, top + 48, 13, 0x9a9eab),
   );
   const winner = race.finishTimes[race.standings[0] ?? 0] ?? 0;
   const bestLaps = race.world.entrants.map(({ lap }) => lap.best ?? Infinity);
@@ -128,10 +129,10 @@ export function createResults(race: Race, field: readonly FieldEntry[]): Contain
       createText(t(entry.model), left + 292, y + 3, 15, 0x9a9eab),
       createText(shown, left + 400, y, 20, color),
       createText(formatTime(entrant?.lap.best ?? null) + (bestLaps[index] === fastest ? ' ★' : ''), left + 540, y, 20, color),
-      createText(gainedText(index - place), left + 700, y, 20, color),
+      createText(points ? `+${points(place)}` : gainedText(index - place), left + 700, y, 20, color),
     );
   });
-  view.addChild(centred(t('resultsHint'), top + 90 + row * field.length, 17, 0xb9bdc9));
+  view.addChild(centred(t(points ? 'resultsHintChampionship' : 'resultsHint'), top + 90 + row * field.length, 17, 0xb9bdc9));
   return view;
 }
 

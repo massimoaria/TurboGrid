@@ -11,6 +11,7 @@ export type MenuAction = 'confirm' | 'back' | 'up' | 'down' | 'left' | 'right';
 export const GARAGE_ROWS = ['name', 'car', 'color', 'aids'] as const;
 /** Who joins starts from the car: writing a name is optional. */
 const FIRST_ROW = 1;
+const AIDS_ROW = GARAGE_ROWS.indexOf('aids');
 
 export interface LobbyPlayer {
   device: DeviceId;
@@ -31,6 +32,8 @@ export function nextOf<T>(choices: readonly T[], current: T, step = 1): T {
 /** The garage: who plays, with what device and which car. */
 export class Lobby {
   readonly players: LobbyPlayer[] = [];
+  /** Players of a running championship: that many, with their own cars. They only choose device and aids. */
+  locked: number | null = null;
 
   constructor(private readonly settings: Pick<Settings, 'players'>) {}
 
@@ -57,7 +60,9 @@ export class Lobby {
         players.forEach((_, i) => this.stopWriting(i));
         return 'leave';
       }
-      if (action === 'confirm' && players.length < MAX_PLAYERS) players.push({ device, ready: false, row: FIRST_ROW, writing: false });
+      if (action === 'confirm' && players.length < (this.locked ?? MAX_PLAYERS)) {
+        players.push({ device, ready: false, row: this.locked === null ? FIRST_ROW : AIDS_ROW, writing: false });
+      }
       return null;
     }
     if (player.writing) this.write(slot, action);
@@ -67,16 +72,19 @@ export class Lobby {
       if (player.ready) player.ready = false;
       else players.splice(slot, 1);
     } else if (!player.ready) {
-      if (action === 'up' || action === 'down') {
+      if (this.locked !== null) this.change(slot, AIDS_ROW, 1);
+      else if (action === 'up' || action === 'down') {
         player.row = (player.row + (action === 'down' ? 1 : -1) + GARAGE_ROWS.length) % GARAGE_ROWS.length;
       } else this.change(slot, player.row, action === 'right' ? 1 : -1);
     }
-    return players.length > 0 && players.every((p) => p.ready) ? 'go' : null;
+    return players.length > 0 && players.length === (this.locked ?? players.length) && players.every((p) => p.ready) ? 'go' : null;
   }
 
-  /** Back from a race: same players, to be confirmed again. */
-  reopen(): void {
-    for (const player of this.players) player.ready = false;
+  /** Opens the garage again: same players, to be confirmed. `locked` is set by a running championship. */
+  reopen(locked: number | null = null): void {
+    this.locked = locked;
+    if (locked !== null) this.players.splice(locked);
+    for (const player of this.players) Object.assign(player, { ready: false, writing: false, row: locked === null ? FIRST_ROW : AIDS_ROW });
   }
 
   /** Drops players whose controller is no longer there. */

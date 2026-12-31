@@ -1,9 +1,9 @@
 # Stato del progetto
 
-**Fase attuale:** 4 (Contenuti), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 5 prima della conferma.
-Fasi 1, 2 e 3 approvate dall'utente il 31/12/2026.
+**Fase attuale:** 5 (Campionato), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 6 prima della conferma.
+Fasi 1, 2, 3 e 4 approvate dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche record e opzioni.
+Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
 Menu: su/giù e destra/sinistra (frecce, WASD o controller), Spazio, Invio o A/✕ conferma, Esc o B/○ indietro. M musica, N motore.
 In gara: Esc/Start pausa; in pausa o alla fine R/Y altra gara, Q/B menu. Da soli R/Y ricomincia sempre. T pannello di regolazione (solo in sviluppo).
 
@@ -55,7 +55,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Controller scollegato:** pausa. Il primo pulsante premuto su un controller libero restituisce l'auto al giocatore, poi Start riprende.
 - **Urti e derapate** (`audio/contactSounds.ts`): prima erano quasi inudibili, perché tarati su valori che in gara non si raggiungono, e alcuni urti contro il giocatore non suonavano. Ora tarati sui valori misurati nelle gare. Volumi in `data/audio.ts`.
 
-- **Auto** (`data/cars.ts`): da punti a moltiplicatori con `CAR_EFFECT`; ogni auto in gara ha la propria `tuning`. Effetti rivisti con il simulatore: ±7,5% velocità, ±12% accelerazione e freni, ±11% tenuta (la tenuta contava troppo). I modelli dell'IA si estraggono a ogni gara.
+- **Auto** (`data/cars.ts`): da punti a moltiplicatori con `CAR_EFFECT`; ogni auto in gara ha la propria `tuning`. Effetti per 4 punti di differenza: 6% velocità, 20% accelerazione, 7% tenuta, 30% freni. In più ogni modello ha una piccola correzione (`trim`, al massimo ±2% su velocità e tenuta), perché a parità di punti i modelli non erano equivalenti. I modelli dell'IA si estraggono a ogni gara.
 - **Piste** (`data/tracks/circuits.ts`): contorni di rettilinei e curve, trasformati in spline da `shape.ts`. `sim/validateTrack.ts` controlla schermo, sovrapposizioni, raggi e griglia.
 - **Ponte:** ogni auto viene cercata solo vicino alla sua ultima posizione, quindi resta sulla propria strada; due auto lontane lungo il giro non si toccano anche se sovrapposte sullo schermo.
 - **Base rallentato in curva** (66% invece di 75%): sulle piste più tortuose il principiante simulato arrivava 9°, ora fra il 2° e il 5° posto.
@@ -63,17 +63,23 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Colori:** il giocatore sceglie fra i 12 dei piloti; il pilota con quel colore resta fuori.
 - **Nomi dei giocatori** (richiesta dell'utente): riga "Nome" del garage. Si scrive da tastiera oppure lettera per lettera con il controller.
 - **Urti metallici** (nota dell'utente: "un bong"): via il tono grave, ora colpi ravvicinati di lamiera fra 800 e 7000 Hz.
-- **Campionato** (fase 5): l'utente vuole salvare alla fine di ogni gara e caricare la partita dal menu iniziale.
+- **Urti rifatti ancora** (nota dell'utente: "non è verosimile"): colpi e cedimenti della lamiera sintetizzati in `audio/impactSound.ts`. Tre varianti nelle opzioni (Lamiera, Pesante, Carbonio), valori in `data/impacts.ts`. Da scegliere con l'utente.
+- **Campionato** (`sim/championship.ts`, valori in `data/championship.ts`): premi da 900 a 560, miglioramenti a 350, 600 e 900 (0,7 punti ciascuno), carica boost a 250 valida solo per la gara dopo. L'IA non compra freni, perché non ne trae vantaggio.
+- **Salvataggi** (`storage/saves.ts`): uno automatico dopo ogni gara e tre a scelta. Uscire a metà gara non la conta: si riparte da quella. In campionato non si può ricominciare la gara.
+- **Sorpassi fra IA:** le auto si somigliano troppo per passarsi, quindi la griglia decideva la gara. Ora un pilota IA con dietro un'altra IA più veloce resiste 0,8-3 s, poi allarga e rallenta un momento. Con un umano dietro non lo fa. Valori `pressureGap`, `patience`, `pressedTime`, `pressedPace` in `data/ai.ts`.
+- **Intermedio più lento in curva** (75% invece di 82%): il giocatore occasionale simulato arrivava 10°-11°.
 
 ## Problemi aperti
 
-- **Toro al limite basso** dell'obiettivo (8% delle vittorie; gli altri 13-22%). 360 gare a Pro con seed diversi per pista. Da rivedere in fase 7.
+- Bilanciamento auto a Pro, 400 gare: ogni modello vince fra il 13% e il 21%. Agli altri livelli non è stato misurato.
+- **Intermedio ancora duro** su Bosco Nero, Neon City e Vulcano: il giocatore occasionale simulato arriva 8°-10°. Porto Vecchio, Passo Alpino e Gran Finale non riprovati dopo la modifica.
 - Riassegnazione dei tasti non ancora presente: fase 7, con le altre opzioni.
 
 - L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Manca ancora il pubblico.
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
-- **Chi parte in pole vince ancora circa il 60% delle gare fra sole IA** (Pro, tutte le piste). Da riprendere in fase 7.
+- Fra sole IA in campionato la pole vince circa il 30% delle gare (prima quasi il 60%). Il campione dipende poco dal talento del pilota: da rivedere in fase 7.
+- Fps non rimisurati dopo la fase 5.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.

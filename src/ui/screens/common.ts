@@ -34,13 +34,15 @@ export interface MenuRow {
   /** Current value, for the rows that can be changed with left and right. */
   value?: () => string;
   change?: (step: number) => void;
+  /** Plain text on the right, for the rows that cannot be changed. */
+  info?: () => string;
   confirm?: () => void;
 }
 
 /** Vertical list of choices, driven by keys or controller. */
 export class MenuList {
   readonly view = new Container();
-  private selected = 0;
+  selected = 0;
   private readonly entries: { frame: Graphics; label: Text; value: Text | null }[];
   private drawn = -1;
 
@@ -54,9 +56,10 @@ export class MenuList {
       const frame = new Graphics();
       frame.position.set(0, y);
       const label = createText(row.label, 28, y + rowHeight / 2, 28);
-      label.anchor.set(row.value ? 0 : 0.5, 0.5);
-      if (!row.value) label.x = width / 2;
-      const value = row.value ? createText('', width - 28, y + rowHeight / 2, 28, COLOR.accent) : null;
+      const right = row.value ?? row.info;
+      label.anchor.set(right ? 0 : 0.5, 0.5);
+      if (!right) label.x = width / 2;
+      const value = right ? createText('', width - 28, y + rowHeight / 2, row.value ? 28 : 22, COLOR.accent) : null;
       value?.anchor.set(1, 0.5);
       this.view.addChild(frame, label);
       if (value) this.view.addChild(value);
@@ -77,7 +80,8 @@ export class MenuList {
 
   update(): void {
     this.entries.forEach(({ value }, i) => {
-      if (value) value.text = `◀  ${this.rows[i]?.value?.() ?? ''}  ▶`;
+      const row = this.rows[i];
+      if (value) value.text = row?.value ? `◀  ${row.value()}  ▶` : (row?.info?.() ?? '');
     });
     if (this.drawn === this.selected) return;
     this.drawn = this.selected;

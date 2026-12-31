@@ -1,5 +1,7 @@
 import { AUDIO } from '../data/audio';
+import { IMPACTS, type ImpactId } from '../data/impacts';
 import { clamp } from '../sim/math';
+import { renderImpact } from './impactSound';
 
 /** Tyres of one car: squeal while sliding on tarmac, rumble on loose ground. */
 export class TyreVoice {
@@ -52,45 +54,44 @@ export function impactStrength(impact: number): number {
   return clamp(0.4 + 0.6 * Math.sqrt(Math.max(0, impact - 25) / AUDIO.loudImpact), 0, 1);
 }
 
-/** Resonances of bent sheet metal (Hz): unrelated to each other, or it would ring like a bell. */
-const METAL = [870, 1390, 2130, 3170, 4480, 6350];
-const WALL_METAL = [640, 1130, 1870, 2690, 3910, 5570];
+/** Different crashes of each kind, so that two in a row never sound the same. */
+const VARIANTS = 5;
 
-/**
- * A hit between metal bodies: several tiny blows close together, each shaking the sheet metal,
- * with a dry crunch. No low pure tone, which would sound like a drum. Walls add some scraping.
- */
-export function playImpact(
-  context: BaseAudioContext,
-  output: AudioNode,
-  noise: AudioBuffer,
-  { strength, wall, volume, pan }: { strength: number; wall: boolean; volume: number; pan: number },
-): void {
-  const now = context.currentTime;
-  const bus = new StereoPannerNode(context, { pan });
-  bus.connect(output);
-  const level = volume * strength;
-  /** A burst of noise through a filter: the sharper the filter, the more it rings. */
-  const burst = (type: BiquadFilterType, frequency: number, Q: number, gain: number, start: number, length: number): void => {
-    const source = new AudioBufferSourceNode(context, { buffer: noise });
-    const envelope = new GainNode(context, { gain: 0 });
-    envelope.gain.setValueAtTime(gain, start);
-    envelope.gain.exponentialRampToValueAtTime(0.0008, start + length);
-    source.connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(envelope).connect(bus);
-    source.start(start, Math.random() * 0.4, length);
-  };
+/** Plays crashes computed in advance. */
+export class ImpactPlayer {
+  private samples: { car: AudioBuffer[]; wall: AudioBuffer[] };
 
-  const blows = 2 + Math.round(3 * strength);
-  for (let blow = 0; blow < blows; blow++) {
-    const start = now + (blow === 0 ? 0 : 0.012 + blow * 0.022 + Math.random() * 0.016);
-    const force = level * 0.72 ** blow;
-    burst('highpass', 1500, 0.7, force * 0.75, start, 0.03 + 0.03 * strength);
-    (wall ? WALL_METAL : METAL).forEach((frequency, i) => {
-      const detuned = frequency * (0.93 + 0.14 * Math.random());
-      burst('bandpass', detuned, 16, force * (2.6 - 0.22 * i), start, (0.07 + 0.13 * strength) * (wall ? 1.3 : 1));
-    });
+  constructor(private readonly context: BaseAudioContext, private readonly output: AudioNode, id: ImpactId) {
+    this.samples = this.render(id);
   }
-  // The weight of the cars: short and without a pitch.
-  burst('lowpass', 420, 0.5, level * 0.9, now, 0.05);
-  if (wall) burst('bandpass', 3600, 1.2, level * 0.45, now + 0.03, 0.16 + 0.24 * strength);
+
+  setCharacter(id: ImpactId): void {
+    this.samples = this.render(id);
+  }
+
+  play({ strength, wall, volume, pan }: { strength: number; wall: boolean; volume: number; pan: number }, output = this.output): void {
+    const { context } = this;
+    const now = context.currentTime;
+    const choices = wall ? this.samples.wall : this.samples.car;
+    const buffer = choices[Math.floor(Math.random() * choices.length)] ?? null;
+    // Stronger hits are slower and heavier, brighter, and take longer to settle.
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 1.22 - 0.26 * strength + 0.12 * Math.random() });
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 1800 * 8 ** strength, Q: 0.3 });
+    const envelope = new GainNode(context, { gain: volume * strength ** 1.4 });
+    envelope.gain.setTargetAtTime(0, now + 0.03 + 0.2 * strength, 0.03 + 0.12 * strength);
+    source.connect(tone).connect(envelope).connect(new StereoPannerNode(context, { pan })).connect(output);
+    source.start(now);
+  }
+
+  private render(id: ImpactId): { car: AudioBuffer[]; wall: AudioBuffer[] } {
+    const { sampleRate } = this.context;
+    const kind = (wall: boolean): AudioBuffer[] =>
+      Array.from({ length: VARIANTS }, (_, i) => {
+        const data = renderImpact(sampleRate, IMPACTS[id], wall, i + (wall ? 101 : 1));
+        const buffer = new AudioBuffer({ length: data.length, sampleRate });
+        buffer.copyToChannel(data, 0);
+        return buffer;
+      });
+    return { car: kind(false), wall: kind(true) };
+  }
 }

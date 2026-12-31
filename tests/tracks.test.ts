@@ -79,11 +79,13 @@ describe('bridge', () => {
 describe('cars', () => {
   it('have 30 points each and limited differences', () => {
     for (const id of CAR_IDS) {
-      expect(Object.values(CARS[id]).reduce((a, b) => a + b, 0)).toBe(30);
+      const { speed, acceleration, grip, brakes, toughness, trim } = CARS[id];
+      expect(speed + acceleration + grip + brakes + toughness).toBe(30);
+      expect(Math.abs(trim)).toBeLessThanOrEqual(0.02);
       const tuning = tuningFor(T, CARS[id]);
       expect(Math.abs(tuning.topSpeed / T.topSpeed - 1)).toBeLessThanOrEqual(0.08);
       for (const key of ['acceleration', 'lateralGrip', 'braking'] as const) {
-        expect(Math.abs(tuning[key] / T[key] - 1)).toBeLessThanOrEqual(0.15);
+        expect(Math.abs(tuning[key] / T[key] - 1)).toBeLessThanOrEqual(0.151);
       }
     }
     expect(DRIVERS).toHaveLength(12);

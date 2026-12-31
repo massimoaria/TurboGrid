@@ -80,7 +80,7 @@ export function createSoloPanel(race: Race, player: number): PlayerPanel {
       lap.text = now.lap;
       time.text = now.time;
       best.text = now.best;
-      boost.update(now.charges, race.world.tuning.boostCharges);
+      boost.update(now.charges, race.world.entrants[player]?.tuning.boostCharges ?? 0);
     },
   };
 }
@@ -114,7 +114,7 @@ export function createSharedPanel(race: Race, player: number, slot: number, play
       const now = readings(race, player);
       position.text = `${now.place}°`;
       lap.text = lapLabel + now.lap;
-      boost.update(now.charges, race.world.tuning.boostCharges);
+      boost.update(now.charges, race.world.entrants[player]?.tuning.boostCharges ?? 0);
     },
   };
 }

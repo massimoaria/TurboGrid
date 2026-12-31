@@ -14,7 +14,7 @@ import type { PlayerSetup, Settings } from '../../storage/settings';
 import { COLOR, createPage, type Screen } from './common';
 
 const CARD = { width: 410, height: 745, gap: 30, top: 150 };
-const STATS: readonly [keyof CarStats, TextKey][] = [
+const STATS: readonly [Exclude<keyof CarStats, 'trim'>, TextKey][] = [
   ['speed', 'statSpeed'],
   ['acceleration', 'statAcceleration'],
   ['grip', 'statGrip'],
@@ -30,7 +30,7 @@ class Card {
   private readonly content = new Container();
   private shown = '';
 
-  constructor(private readonly slot: number, x: number) {
+  constructor(private readonly slot: number, x: number, private readonly locked: boolean) {
     this.view.position.set(x, CARD.top);
     this.view.addChild(this.content);
   }
@@ -53,7 +53,8 @@ class Card {
     this.content.addChild(frame, code);
 
     if (!player) {
-      this.line(t('lobbyFree'), 300, 26, COLOR.muted);
+      if (this.locked) this.line(setup.name || `P${this.slot + 1}`, 230, 40, 0xffffff);
+      this.line(this.locked ? t(setup.car) : t('lobbyFree'), 300, 26, COLOR.muted);
       if (invited) {
         this.line(t('lobbyJoinKeys'), 380, 26, COLOR.accent);
         this.line(t('lobbyJoinPad'), 420, 22, COLOR.accent);
@@ -122,9 +123,10 @@ export function createGarageScreen(
   padName: (index: number) => string,
   go: { start: () => void; back: () => void },
 ): Screen {
-  const view = createPage(t('garage'), t('garageHint'));
-  const total = MAX_PLAYERS * (CARD.width + CARD.gap) - CARD.gap;
-  const cards = Array.from({ length: MAX_PLAYERS }, (_, i) => new Card(i, (WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap)));
+  const { locked } = lobby;
+  const view = createPage(t(locked === null ? 'garage' : 'whoDrives'), t(locked === null ? 'garageHint' : 'whoDrivesHint'));
+  const total = (locked ?? MAX_PLAYERS) * (CARD.width + CARD.gap) - CARD.gap;
+  const cards = Array.from({ length: locked ?? MAX_PLAYERS }, (_, i) => new Card(i, (WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap), locked !== null));
   const lights = centred(t('lobbyHintLights'), 935, 21, COLOR.muted);
   const warning = centred('', 970, 21, COLOR.muted);
   view.addChild(...cards.map((c) => c.view), lights, warning);

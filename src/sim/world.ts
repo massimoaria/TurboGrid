@@ -1,5 +1,5 @@
 import { COLLISION, DRAFT, GRID, RACE } from '../data/race';
-import { CARS, tuningFor, type CarStats } from '../data/cars';
+import { CARS, tuningFor, type CarSpec } from '../data/cars';
 import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { createCar, IDLE, stepCar, type CarState, type Command } from './car';
@@ -38,13 +38,13 @@ export interface Entrant {
 /** The physical world: same track, tuning and commands always give the same result. */
 export class World {
   readonly entrants: Entrant[] = [];
-  private readonly models: readonly CarStats[];
+  private readonly models: readonly CarSpec[];
 
   constructor(
     readonly track: Track,
     readonly tuning: Tuning,
     /** Models in grid order, or just how many standard cars. */
-    cars: number | readonly CarStats[],
+    cars: number | readonly CarSpec[],
   ) {
     this.models = typeof cars === 'number' ? Array.from({ length: cars }, () => CARS.lince) : cars;
     this.models.forEach((stats, slot) => this.entrants.push(this.createOnGrid(slot, tuningFor(tuning, stats))));
@@ -52,7 +52,7 @@ export class World {
 
   /** Applies changes made to the shared tuning during a race. */
   retune(): void {
-    this.entrants.forEach(({ tuning }, i) => Object.assign(tuning, tuningFor(this.tuning, this.models[i] as CarStats)));
+    this.entrants.forEach(({ tuning }, i) => Object.assign(tuning, tuningFor(this.tuning, this.models[i] as CarSpec)));
   }
 
   /** Advances by one fixed step. `commands[i]` drives car `i`. */

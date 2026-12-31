@@ -12,3 +12,5 @@
 - **Seed indipendenti nelle misure.** Ripetere gli stessi seed su otto piste dà 40 gare indipendenti, non 320: la Lince sembrava vincere il 5% o il 14% a seconda del blocco. Usare seed diversi per ogni pista e guardare la dispersione prima di toccare il bilanciamento.
 - **Il livello Base va provato su ogni pista**, non solo sull'ovale: con più curve il principiante simulato passava dal 4° al 9° posto.
 - **Un comando che apre un programma di sistema può restare appeso** (anteprime di macOS): per vedere un disegno usare il browser.
+- **Prima di correggere, isolare la causa con un esperimento piccolo.** Tre modifiche a intuito sui sorpassi non hanno cambiato nulla; una prova con due sole auto ha mostrato subito che su quattro piste la più veloce non passava mai.
+- **Cambiare i sorpassi cambia il bilanciamento.** Quando il più veloce passa davvero, piccole differenze fra le auto decidono la gara: rimisurare modelli e livelli di difficoltà.

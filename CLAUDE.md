@@ -113,7 +113,7 @@ Sei modelli, ciascuno con **30 punti totali** (scala 1-10), così nessuno è mig
 | Lince | 6 | 6 | 6 | 6 | 6 | Equilibrata, per iniziare |
 | Cometa | 8 | 7 | 4 | 4 | 7 | Veloce ma difficile |
 
-- Converti i punti in moltiplicatori fisici con intervalli contenuti: circa ±6% per la velocità massima, ±15% per le altre voci.
+- Converti i punti in moltiplicatori fisici con intervalli contenuti: circa ±6% per la velocità massima, ±15% per le altre voci. Una piccola correzione per modello (al massimo ±2%) li rende equivalenti nel complesso.
 - La robustezza agisce su massa negli urti e velocità persa nei contatti.
 - Ogni modello ha una sagoma riconoscibile dall'alto. Il colore si sceglie a parte. Più auto in gara possono usare lo stesso modello, mai la stessa combinazione di colore e numero.
 
@@ -156,7 +156,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 | Parametro | Base | Intermedio | Avanzato | Pro | Super Pro |
 |---|---|---|---|---|---|
 | Quota della velocità massima sui rettilinei | 74% | 80% | 90% | 96% | 100% |
-| Quota della velocità limite in curva | 66% | 82% | 90% | 97% | 100% |
+| Quota della velocità limite in curva | 66% | 75% | 90% | 97% | 100% |
 | Differenza di passo fra il migliore e il peggiore | 14% | 10% | 7% | 5% | 3% |
 | Errori medi per giro | 1,5 | 1,0 | 0,5 | 0,2 | 0,05 |
 | Aggressività nei sorpassi | Minima | Bassa | Media | Alta | Molto alta |

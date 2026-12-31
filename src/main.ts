@@ -18,13 +18,17 @@ import { Keyboard } from './input/keyboard';
 import { RaceView } from './render/raceView';
 import { createTrackView, type TrackView } from './render/trackView';
 import type { Command } from './sim/car';
+import { createChampionship, gridOf, gridOrder, isFinished, nextTrack, pointsFor, recordRace, type Championship } from './sim/championship';
 import { Race, type RaceEvent } from './sim/race';
 import { buildTrack, type Track } from './sim/track';
 import { Records } from './storage/records';
-import { loadSettings, MAX_VOLUME, saveSettings, type PlayerSetup } from './storage/settings';
+import { Saves } from './storage/saves';
+import { adoptPlayers, loadSettings, MAX_VOLUME, saveSettings, type PlayerSetup } from './storage/settings';
+import { createAwards, createChampionshipSetup, createLoadScreen, createPaddock, createSaveScreen } from './ui/screens/championship';
 import type { Screen } from './ui/screens/common';
 import { createGarageScreen } from './ui/screens/garage';
 import { createOptionsScreen, createRecordsScreen, createSetupScreen, createTitleScreen } from './ui/screens/menus';
+import { createWorkshop } from './ui/screens/workshop';
 
 async function start(): Promise<void> {
   const app = new Application();
@@ -43,7 +47,8 @@ async function start(): Promise<void> {
   setLanguage(settings.language);
   const save = (): void => saveSettings(localStorage, settings);
   const records = new Records(localStorage);
-  const audio = new AudioPlayer(settings, settings.engine);
+  const saves = new Saves(localStorage);
+  const audio = new AudioPlayer(settings, settings.engine, settings.impact);
   const lobby = new Lobby(settings);
   const tracks = new Map(TRACKS.map((def) => [def.id, buildTrack(def)]));
   const racingLines = new Map<string, RacingLine[]>();
@@ -63,6 +68,11 @@ async function start(): Promise<void> {
   let paused = false;
   let current: { race: Race; view: RaceView } | null = null;
   let screen: Screen | null = null;
+  /** The championship being played, or null for single races. */
+  let championship: Championship | null = null;
+  /** How long the results have been on screen (s). */
+  let overFor = 0;
+  let inGarage = false;
   /** The chosen track, drawn behind races and menus. */
   let scenery: { id: string; view: TrackView } | null = null;
   /** Player (from 0) whose controller went missing during the race. */
@@ -72,11 +82,12 @@ async function start(): Promise<void> {
   const gamepads = new Gamepads(() => navigator.getGamepads(), onPad, onPadLost);
 
   function showTrack(): TrackView {
-    if (scenery?.id === settings.track) return scenery.view;
+    const id = championship ? nextTrack(championship) : settings.track;
+    if (scenery?.id === id) return scenery.view;
     scenery?.view.ground.destroy({ children: true });
     scenery?.view.bridge?.destroy({ children: true });
-    const view = createTrackView(tracks.get(settings.track) as Track);
-    scenery = { id: settings.track, view };
+    const view = createTrackView(tracks.get(id) as Track);
+    scenery = { id, view };
     scene.addChildAt(view.ground, 0);
     return view;
   }
@@ -87,20 +98,101 @@ async function start(): Promise<void> {
     current = null;
     paused = false;
     lost = null;
+    inGarage = false;
     screen?.view.destroy({ children: true });
     showTrack();
     screen = create();
     scene.addChild(screen.view);
   }
-  const openTitle = (): void =>
-    open(() => createTitleScreen({ race: openSetup, records: openRecords, options: openOptions }));
+  const openTitle = (): void => {
+    championship = null;
+    open(() =>
+      createTitleScreen({
+        race: openSetup,
+        championship: openChampionshipSetup,
+        load: saves.isEmpty ? null : openLoad,
+        records: openRecords,
+        options: openOptions,
+      }),
+    );
+  };
   const openRecords = (): void => open(() => createRecordsScreen(tracks, records, openTitle));
   const openSetup = (): void =>
     open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: showTrack }));
+  const garage = (start: () => void, back: () => void): void => {
+    open(() => createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start, back }));
+    inGarage = true;
+  };
+  const isPresent = (device: DeviceId): boolean => isKeyboard(device) || gamepads.isConnected(padIndex(device) ?? -1);
   const openGarage = (): void => {
     lobby.reopen();
-    lobby.keepConnected((device) => isKeyboard(device) || gamepads.isConnected(padIndex(device) ?? -1));
-    open(() => createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start: startRace, back: openSetup }));
+    lobby.keepConnected(isPresent);
+    garage(startRace, openSetup);
+  };
+
+  const openChampionshipSetup = (): void => {
+    championship = null;
+    open(() => createChampionshipSetup(settings, { next: openChampionshipGarage, back: openTitle }));
+  };
+  const openChampionshipGarage = (): void => {
+    lobby.reopen();
+    lobby.keepConnected(isPresent);
+    garage(() => {
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      championship = createChampionship({ ...settings, seed }, settings.players.slice(0, lobby.players.length));
+      autosave();
+      openPaddock();
+    }, openChampionshipSetup);
+  };
+  const openLoad = (): void =>
+    open(() =>
+      createLoadScreen(saves, settings.language, {
+        load: (saved) => {
+          championship = saved;
+          seatPlayers(openPaddock, openTitle);
+        },
+        back: openTitle,
+      }),
+    );
+  /** The players of a running championship take their places again, from P1 on. */
+  function seatPlayers(then: () => void, back: () => void): void {
+    const humans = championship?.competitors.flatMap(({ human }) => human ?? []) ?? [];
+    adoptPlayers(settings, humans);
+    save();
+    lobby.players.length = 0;
+    lobby.reopen(humans.length);
+    garage(then, back);
+  }
+  const autosave = (): void => {
+    if (championship) saves.write('auto', championship, Date.now());
+  };
+  const openPaddock = (): void => {
+    const running = championship;
+    if (!running) return;
+    open(() =>
+      createPaddock(running, tracks, {
+        race: () => {
+          // Somebody's controller may have been switched off since the last race.
+          if (lobby.players.every((p) => isPresent(p.device))) startRace();
+          else seatPlayers(startRace, openPaddock);
+        },
+        workshop: () =>
+          open(() =>
+            createWorkshop(running, lobby, () => {
+              autosave();
+              openPaddock();
+            }),
+          ),
+        save: () =>
+          open(() =>
+            createSaveScreen(saves, settings.language, {
+              save: (slot) => saves.write(slot, running, Date.now()),
+              back: openPaddock,
+            }),
+          ),
+        title: openTitle,
+      }),
+    );
   };
   const openOptions = (): void =>
     open(() =>
@@ -109,6 +201,7 @@ async function start(): Promise<void> {
         {
           audio: () => audio.setVolumes(settings),
           engine: () => audio.setEngine(settings.engine),
+          impact: () => audio.setImpact(settings.impact),
           language: () => {
             setLanguage(settings.language);
             openOptions();
@@ -124,16 +217,18 @@ async function start(): Promise<void> {
     screen?.view.destroy({ children: true });
     screen = null;
     const { bridge } = showTrack();
-    const track = tracks.get(settings.track) as Track;
+    const { laps, difficulty: level } = championship ?? settings;
+    const track = tracks.get(championship ? nextTrack(championship) : settings.track) as Track;
     const lines = racingLines.get(track.id) ?? buildRacingLines(track);
     racingLines.set(track.id, lines);
     const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
-    const { laps } = settings;
-    const difficulty = DIFFICULTIES[settings.difficulty];
+    const difficulty = DIFFICULTIES[level];
     tuning.boostCharges = boostChargesFor(laps, DEFAULT_TUNING.boostCharges);
     const alone = lobby.players.length === 1;
     const humans = lobby.players.map((player, slot): HumanEntry => {
       const { car, color, aids, name } = settings.players[slot] as PlayerSetup;
+      const saved = championship?.competitors[slot]?.human;
+      if (saved) saved.aids = aids;
       // Read from the player each time: a reconnected controller may have another number.
       const input = (): Command => (alone ? anyCommand(keyboard, gamepads) : deviceCommand(player.device, keyboard, gamepads));
       return { controller: aids ? withAssist(input, difficulty.assist, track, idealLine) : input, model: car, color, name };
@@ -141,26 +236,43 @@ async function start(): Promise<void> {
     // The race itself is deterministic; only these two choices are not.
     const seed = Math.floor(Math.random() * 2 ** 31);
     const extraHold = Math.random() * START.extraHold;
-    const field = createField({ track, lines, difficulty, laps, seed, humans });
+    const field = createField({ track, lines, difficulty, laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
     const race = new Race(track, tuning, field, laps, extraHold);
-    current = { race, view: new RaceView(race, field, settings, app.renderer, bridge) };
+    current = { race, view: new RaceView(race, field, settings, app.renderer, bridge, championship && pointsFor) };
     scene.addChild(current.view.view);
+    overFor = 0;
     paused = false;
     lost = null;
   }
 
   function onRaceEvent(event: RaceEvent, { race, view }: { race: Race; view: RaceView }): void {
     audio.onEvent(event, race);
+    if (event.type === 'over' && championship) finishRound(championship, race);
     if (event.type !== 'lap' || !event.best) return;
     const slot = race.players.indexOf(event.car);
     const setup = settings.players[slot];
     if (!setup) return;
-    const lap = { time: event.time, car: setup.car, difficulty: settings.difficulty, name: setup.name };
-    if (records.submit(settings.track, lap)) view.announceRecord(event.car);
+    const lap = { time: event.time, car: setup.car, difficulty: (championship ?? settings).difficulty, name: setup.name };
+    if (records.submit(race.world.track.id, lap)) view.announceRecord(event.car);
+  }
+
+  /** The result counts, and is saved, as soon as the race is over: even if the window is closed now. */
+  function finishRound(running: Championship, race: Race): void {
+    // Grid places back to competitors
+    const grid = gridOrder(running);
+    recordRace(running, race.standings.map((car) => grid[car] ?? car));
+    if (isFinished(running)) saves.clear('auto');
+    else autosave();
   }
 
   function menuPress(device: DeviceId, action: MenuAction): void {
-    screen?.press(device, action);
+    // A moment to see the results: whoever was pressing boost at the finish must not skip them.
+    if (current && championship && action === 'confirm' && overFor > 1.2) {
+      leave();
+      return;
+    }
+    if (!screen) return;
+    screen.press(device, action);
     save();
   }
 
@@ -172,10 +284,16 @@ async function start(): Promise<void> {
   /** With company, a race can be dropped only from the pause or at the end: not by a slip of the thumb. */
   const canLeave = (): boolean => current !== null && (paused || current.race.phase === 'over');
   const restart = (): void => {
+    if (championship) return;
     if (canLeave() || (current && lobby.players.length === 1)) startRace();
   };
   const leave = (): void => {
-    if (canLeave()) openSetup();
+    if (!canLeave()) return;
+    if (!championship) openSetup();
+    else if (isFinished(championship)) {
+      const finished = championship;
+      open(() => createAwards(finished, openTitle));
+    } else openPaddock();
   };
 
   function onPad(index: number, action: PadAction): void {
@@ -196,13 +314,16 @@ async function start(): Promise<void> {
     if (action === 'start') togglePause();
     if (action === 'top') restart();
     if (action === 'back') leave();
+    if (action === 'confirm') menuPress(device, 'confirm');
   }
 
   function onPadLost(index: number): void {
     const slot = lobby.players.findIndex((p) => p.device === `pad${index}`);
     if (slot < 0) return;
-    if (!current) lobby.keepConnected((device) => device !== `pad${index}`);
-    else if (current.race.phase !== 'over') {
+    if (!current) {
+      // Elsewhere the places are fixed: they are checked before the next race.
+      if (inGarage) lobby.keepConnected((device) => device !== `pad${index}`);
+    } else if (current.race.phase !== 'over') {
       paused = true;
       lost = slot;
     }
@@ -247,6 +368,7 @@ async function start(): Promise<void> {
     gamepads.poll();
     if (current) {
       if (!paused) alpha = stepper.advance(seconds);
+      if (current.race.phase === 'over') overFor += seconds;
       current.view.update(alpha, paused, seconds, lost === null ? null : lost + 1);
     }
     screen?.update?.();
@@ -257,7 +379,7 @@ async function start(): Promise<void> {
     const { createTuningPanel } = await import('./ui/tuningPanel');
     keyboard.onPress('KeyT', createTuningPanel(tuning, () => current?.race.world.retune()));
     // For inspection from the browser console.
-    Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby, settings } });
+    Object.assign(window, { turboGrid: { app, race: () => current?.race, audio, lobby, settings, saves, championship: () => championship } });
   }
 }
 

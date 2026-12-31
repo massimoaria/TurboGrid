@@ -3,6 +3,7 @@ import { CAR_IDS, type CarId } from '../data/cars';
 import { DIFFICULTY_IDS, type DifficultyId } from '../data/difficulty';
 import { DEFAULT_COLORS, DRIVERS } from '../data/drivers';
 import { ENGINE_IDS, type EngineId } from '../data/engines';
+import { IMPACT_IDS, type ImpactId } from '../data/impacts';
 import { DEFAULT_LAPS, LAP_CHOICES } from '../data/race';
 import { TRACKS } from '../data/tracks';
 
@@ -22,12 +23,15 @@ export interface Settings {
   track: string;
   difficulty: DifficultyId;
   laps: number;
+  /** Upgrades between the races of a championship. */
+  workshop: boolean;
   /** Choices of P1 to P4. */
   players: PlayerSetup[];
   /** Volumes, 0 to 10. */
   music: number;
   effects: number;
   engine: EngineId;
+  impact: ImpactId;
   language: Language;
 }
 
@@ -83,15 +87,29 @@ export function loadSettings(store: Store): Settings {
     track: pick(TRACKS.map((t) => t.id), saved.track, (TRACKS[0] as (typeof TRACKS)[number]).id),
     difficulty: pick(DIFFICULTY_IDS, saved.difficulty, 'base'),
     laps: pick(LAP_CHOICES, saved.laps, DEFAULT_LAPS),
+    workshop: pick([true, false], saved.workshop, true),
     players: loadPlayers(saved),
     // Older versions had one switch for both.
     music: volume(saved.music, saved.audio === 'effects' || saved.audio === 'off'),
     effects: volume(saved.effects, saved.audio === 'music' || saved.audio === 'off'),
     engine: pick(ENGINE_IDS, saved.engine, 'v6'),
+    impact: pick(IMPACT_IDS, saved.impact, 'metal'),
     language: pick(LANGUAGES, saved.language, 'it'),
   };
 }
 
 export function saveSettings(store: Store, settings: Settings): void {
   writeStore(store, KEY, settings);
+}
+
+/** Seats the players of a loaded championship; the free places keep their choices, with other colours if needed. */
+export function adoptPlayers(settings: Settings, humans: readonly PlayerSetup[]): void {
+  const taken = new Set(humans.map((h) => h.color));
+  settings.players = settings.players.map((setup, slot) => {
+    const human = humans[slot];
+    if (human) return { ...human };
+    const color = taken.has(setup.color) ? DRIVERS.findIndex((_, i) => !taken.has(i) && !settings.players.some((p) => p.color === i)) : setup.color;
+    taken.add(color);
+    return { ...setup, color };
+  });
 }

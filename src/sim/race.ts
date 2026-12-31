@@ -1,4 +1,4 @@
-import { CARS, type CarStats } from '../data/cars';
+import { CARS, type CarSpec } from '../data/cars';
 import { INCIDENTS } from '../data/incidents';
 import { RACE, START } from '../data/race';
 import type { Tuning } from '../data/tuning';
@@ -14,8 +14,12 @@ export type Controller = (race: Race, car: number) => Command;
 export interface Participant {
   controller: Controller;
   human: boolean;
+  /** Which player drives it, from 0. Grid order if missing. */
+  player?: number;
   /** Car model; the standard one if missing. */
-  stats?: CarStats;
+  stats?: CarSpec;
+  /** Lap time an AI driver could keep alone (s): the others see who is faster. */
+  lapEstimate?: number;
   /** Takes over after the finish line, so finished cars do not stop on track. */
   coolDown: Controller;
   /** Breakdowns to come, by distance raced (share of the race). */
@@ -69,7 +73,8 @@ export class Race {
     private readonly extraHold = 0,
   ) {
     this.time = -RACE.countdown - extraHold;
-    this.players = participants.flatMap(({ human }, i) => (human ? [i] : []));
+    const slot = (i: number): number => participants[i]?.player ?? i;
+    this.players = participants.flatMap(({ human }, i) => (human ? [i] : [])).sort((a, b) => slot(a) - slot(b));
     this.heldUntil = participants.map(() => 0);
     this.world = new World(track, tuning, participants.map(({ stats }) => stats ?? CARS.lince));
     this.finishTimes = participants.map(() => null);

@@ -89,13 +89,22 @@ Obiettivo: completare una gara di 5 giri contro 11 IA.
 - [x] Nome dei giocatori (richiesta dell'utente)
 - [x] Suono degli urti metallico (richiesta dell'utente)
 - [x] 12 IA su 8 piste × 5 difficoltà, bilanciamento delle auto, prova nel browser
+- [x] **Stop: prova dell'utente** (approvata, con richiesta di rifare il suono degli urti)
+
+## Fase 5: Campionato
+
+- [x] Suono degli urti rifatto: tre varianti a scelta nelle opzioni, con anteprima
+- [x] Punti, spareggi, classifica, griglia inversa, premi in denaro
+- [x] Officina per umani e IA, disattivabile
+- [x] Salvataggio automatico dopo ogni gara e tre partite a scelta; dati corrotti rifiutati
+- [x] "Carica partita" nel menu iniziale, con ripresa dalla gara successiva e scelta di chi guida
+- [x] Nomi dei giocatori in classifica e nel salvataggio
+- [x] Premiazione con podio
+- [x] Sorpassi fra IA e bilanciamento delle auto (la pole decideva le gare)
+- [x] Lint, build, 138 test, campionato provato nel browser fino alla premiazione
 - [ ] **Stop: prova dell'utente**
 
-## Fase 5: richieste già raccolte
-
-- [ ] Salvare il campionato alla fine di ogni gara
-- [ ] "Carica partita" nel menu iniziale, con ripresa dalla gara successiva
-- [ ] Nomi dei giocatori in classifica e nel salvataggio
+Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i risultati dalla 3 alla 7 inseriti direttamente; il campionato completo di 8 gare con ripresa è coperto dai test.
 
 ## Fasi successive
 

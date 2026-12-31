@@ -1,4 +1,5 @@
 import type { EngineId } from '../data/engines';
+import type { ImpactId } from '../data/impacts';
 import type { Race, RaceEvent } from '../sim/race';
 import { GameAudio, type Volumes } from './audio';
 
@@ -7,7 +8,7 @@ export class AudioPlayer {
   private context: AudioContext | null = null;
   private audio: GameAudio | null = null;
 
-  constructor(private volumes: Volumes, private engine: EngineId) {
+  constructor(private volumes: Volumes, private engine: EngineId, private impact: ImpactId) {
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.unlock());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.context?.suspend();
@@ -20,7 +21,7 @@ export class AudioPlayer {
     if (this.volumes.music + this.volumes.effects === 0 && !this.context) return;
     if (!this.context) {
       this.context = new AudioContext({ latencyHint: 'interactive' });
-      this.audio = new GameAudio(this.context, this.volumes, this.engine);
+      this.audio = new GameAudio(this.context, this.volumes, this.engine, this.impact);
     }
     if (this.context.state !== 'running') void this.context.resume();
   }
@@ -35,6 +36,12 @@ export class AudioPlayer {
     this.engine = engine;
     this.audio?.setEngine(engine);
     this.unlock();
+  }
+
+  setImpact(impact: ImpactId): void {
+    this.impact = impact;
+    this.unlock();
+    this.audio?.setImpact(impact);
   }
 
   update(race: Race | null, paused: boolean): void {

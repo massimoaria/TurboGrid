@@ -1,12 +1,13 @@
 import { AUDIO } from '../data/audio';
 import type { EngineId } from '../data/engines';
+import type { ImpactId } from '../data/impacts';
 import { MAX_PLAYERS } from '../data/drivers';
 import { WORLD_WIDTH } from '../data/world';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
 import type { Settings } from '../storage/settings';
-import { impactStrength, playImpact, TyreVoice } from './contactSounds';
+import { ImpactPlayer, impactStrength, TyreVoice } from './contactSounds';
 import { EngineVoice } from './engineSound';
 import { Music } from './music';
 import { createNoise } from './noise';
@@ -27,12 +28,16 @@ export class GameAudio {
   private readonly musicBus: GainNode;
   private readonly music: Music;
   private readonly noise: AudioBuffer;
+  private readonly impacts: ImpactPlayer;
   private readonly players: { engine: EngineVoice; tyres: TyreVoice }[];
   private readonly others: { engine: EngineVoice; tyres: TyreVoice }[];
+  /** Open in the menus too, where the race effects are silent. */
+  private readonly preview: GainNode;
   private lastLights = 0;
+  private second: ReturnType<typeof setTimeout> | undefined;
   private lastHit = { pair: '', time: -1 };
 
-  constructor(private readonly context: BaseAudioContext, private volumes: Volumes, engine: EngineId) {
+  constructor(private readonly context: BaseAudioContext, private volumes: Volumes, engine: EngineId, impact: ImpactId) {
     const limiter = new DynamicsCompressorNode(context, { threshold: -14, ratio: 8 });
     const master = new GainNode(context, { gain: AUDIO.master });
     limiter.connect(master).connect(context.destination);
@@ -40,8 +45,11 @@ export class GameAudio {
     this.musicBus = new GainNode(context, { gain: 0 });
     this.effects.connect(limiter);
     this.musicBus.connect(limiter);
+    this.preview = new GainNode(context);
+    this.preview.connect(limiter);
 
     this.noise = createNoise(context);
+    this.impacts = new ImpactPlayer(context, this.effects, impact);
     this.music = new Music(context, this.musicBus);
     const voices = (count: number): { engine: EngineVoice; tyres: TyreVoice }[] =>
       Array.from({ length: count }, () => ({
@@ -58,6 +66,20 @@ export class GameAudio {
 
   setEngine(engine: EngineId): void {
     for (const voice of [...this.players, ...this.others]) voice.engine.setEngine(engine);
+  }
+
+  /** Changes the character of the crashes and lets it be heard: against a car, then against a wall. */
+  setImpact(impact: ImpactId): void {
+    this.impacts.setCharacter(impact);
+    this.previewImpact();
+  }
+
+  private previewImpact(): void {
+    this.preview.gain.value = AUDIO.effects * (this.volumes.effects / 8) ** 2;
+    const hit = { strength: 0.9, volume: AUDIO.playerImpact, pan: 0 };
+    this.impacts.play({ ...hit, wall: false }, this.preview);
+    clearTimeout(this.second);
+    this.second = setTimeout(() => this.impacts.play({ ...hit, wall: true }, this.preview), 650);
   }
 
   /** Call every frame. `race` is null in the menus. */
@@ -100,7 +122,7 @@ export class GameAudio {
     this.lastHit = { pair, time: now };
     const withPlayer = own || (event.other !== null && race.players.includes(event.other));
     const volume = withPlayer ? AUDIO.playerImpact : AUDIO.otherImpact * this.nearness(race, event.car);
-    playImpact(this.context, this.effects, this.noise, {
+    this.impacts.play({
       strength: impactStrength(event.impact),
       wall: event.other === null,
       volume,

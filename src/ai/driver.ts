@@ -2,6 +2,7 @@ import { createRng } from '../core/rng';
 import { AI } from '../data/ai';
 import type { Difficulty } from '../data/difficulty';
 import type { Personality } from '../data/drivers';
+import type { Tuning } from '../data/tuning';
 import { INCIDENTS } from '../data/incidents';
 import { DRAFT, REFERENCE_LAPS } from '../data/race';
 import { isLoose } from '../data/surfaces';
@@ -23,31 +24,62 @@ interface AiOptions {
   seed: number;
 }
 
-type Mistake = { kind: 'late' | 'lift' | 'wide' | 'off'; left: number; side: number };
+type Mistake = { kind: 'late' | 'lift' | 'wide' | 'off' | 'pressed'; left: number; side: number };
 
 /** Speed below which a racing car is considered blocked (u/s), and for how long (s). */
 const BLOCKED_SPEED = 15;
 const BLOCKED_TIME = 0.9;
 const REVERSE_TIME = 0.9;
 
+/** Quotas of a driver on a given day. The best form reaches those of the level, never more. */
+function quotasOf(difficulty: Difficulty, form: number): { corner: number; straight: number } {
+  const share = 1 - difficulty.spread * form;
+  return { corner: difficulty.cornerQuota * share, straight: difficulty.speedQuota * share };
+}
+
+/** Lap time this driver would keep alone with this car (s): only for comparing AI drivers. */
+export function estimateLap(line: RacingLine, tuning: Tuning, difficulty: Difficulty, form: number): number {
+  const { corner, straight } = quotasOf(difficulty, form);
+  const profile = speedProfile(line, tuning, corner);
+  const { topSpeed, acceleration } = tuning;
+  let speed = straight * topSpeed;
+  let time = 0;
+  line.step.forEach((step, i) => {
+    const gained = Math.sqrt(speed ** 2 + 2 * acceleration * Math.max(0, 1 - speed / topSpeed) * step);
+    speed = Math.min(gained, profile[i]!, straight * topSpeed * line.topSpeed[i]!);
+    time += step / speed;
+  });
+  return time;
+}
+
+/** Time between two samples; the second may be beyond the start line. */
+function timeBetween(times: Float64Array, from: number, to: number): number {
+  const n = times.length - 1;
+  const at = (i: number): number => (times[i % n] as number) + (i >= n ? (times[n] as number) : 0);
+  return at(to) - at(from);
+}
+
 /** Creates an AI driver. It sees the race and returns a command, exactly like a human. */
 export function createAiDriver(options: AiOptions): Controller {
   const { track, lines, difficulty, personality } = options;
   const rng = createRng(options.seed);
   const aggression = clamp(difficulty.aggression * (0.6 + 0.8 * personality.aggression), 0, 1);
-  // Everyone has good and bad days: without them, the grid order would decide the race.
-  // The best form reaches the quota of the level, never more.
-  const quota = difficulty.cornerQuota * (1 - difficulty.spread * options.form);
-  const cruise = difficulty.speedQuota * (1 - difficulty.spread * options.form);
+  // Everyone has good and bad days: without them, the best car would always win.
+  const { corner: quota, straight: cruise } = quotasOf(difficulty, options.form);
   const mistakeRate = (difficulty.mistakesPerLap * (1.6 - 1.2 * personality.consistency)) / AI.mistakeLapTime;
   const firstShift = (lines[0] as RacingLine).shift;
   const shiftStep = (lines[1] as RacingLine).shift - firstShift;
 
   let profiles: Float64Array[] | null = null;
-  /** Time lost per lap on each lane, compared with the fastest (s). */
-  let laneLoss: number[] = [];
+  /** Time from the start line to each sample, on each lane (s). The last value is the whole lap. */
+  let laneTimes: Float64Array[] = [];
   let shift: number | null = null;
   let targetShift = 0;
+  /** How long a faster AI car has been right behind (s), and how long this driver bears it. */
+  let pressure = 0;
+  const newPatience = (): number => AI.patience[0] + (AI.patience[1] - AI.patience[0]) * (0.5 * personality.consistency + 0.5 * rng());
+  let patience = newPatience();
+  let chased = false;
   let countdown = Math.floor(rng() * AI.decisionInterval);
   let mistake: Mistake | null = null;
   let blockedFor = 0;
@@ -75,11 +107,18 @@ export function createAiDriver(options: AiOptions): Controller {
     const { entrants } = race.world;
     const { progress, lateral } = entrants[me]!.position;
     const range = 70 + speed * 0.7;
+    // Everything is compared in seconds over the stretch ahead: what a slower lane loses against
+    // what is lost by staying behind a slower car. The pace that counts is the one this driver
+    // could keep: a car that has already matched the speed ahead would see no reason to pass.
+    const from = indexAt(progress);
+    const to = from + Math.round(AI.passHorizon / track.spacing);
+    const times = laneTimes.map((t) => timeBetween(t, from, to));
+    const quickest = Math.min(...times);
+    const wish = Math.max(speed, (AI.passHorizon / quickest) * Math.min(1, cruise + 0.02));
     let best = current;
     let bestCost = Infinity;
     lines.forEach(({ shift: lane }, k) => {
-      // Slower lanes cost the time they lose, less so for aggressive drivers.
-      let cost = (laneLoss[k] ?? 0) * (2.4 - aggression) + Math.abs(lane - current) * 0.008;
+      let cost = (times[k] as number) - quickest + Math.abs(lane - current) * AI.laneChangeCost;
       for (let i = 0; i < entrants.length; i++) {
         if (i === me) continue;
         const other = entrants[i]!;
@@ -90,8 +129,9 @@ export function createAiDriver(options: AiOptions): Controller {
         const otherLateral = other.position.lateral;
         const beside = Math.abs(gap) < AI.contactGap;
         if (Math.abs(otherLateral - laneLateral) < AI.passClearance) {
-          const closing = Math.max(0, speed - Math.hypot(other.car.vx, other.car.vy));
-          cost += beside ? 5 : (1 - gap / range) * (0.3 + closing / 12) * (0.7 + aggression);
+          const pace = Math.max(60, Math.hypot(other.car.vx, other.car.vy));
+          const stuck = Math.max(0, AI.passHorizon / pace - AI.passHorizon / wish);
+          cost += beside ? 5 : (1 - gap / range) * (0.02 + stuck) * (0.6 + 1.4 * aggression);
         } else if (beside && (otherLateral - lateral) * (otherLateral - laneLateral) < 0) {
           // The lane is free, but another car stands in between.
           cost += 6;
@@ -140,6 +180,22 @@ export function createAiDriver(options: AiOptions): Controller {
     return raced > nextBoostAt + (attacking ? 0 : AI.boostSoloDelay);
   };
 
+  /** Is the car right behind an AI car with a better pace? */
+  const isChased = (race: Race, me: number): boolean => {
+    const { entrants } = race.world;
+    const mine = entrants[me]!.lap.distance;
+    let gap: number = AI.pressureGap;
+    let rival = -1;
+    entrants.forEach(({ lap, out }, i) => {
+      const distance = mine - lap.distance;
+      if (i === me || out || distance < 0 || distance >= gap) return;
+      gap = distance;
+      rival = i;
+    });
+    const pace = (i: number): number => race.participants[i]?.lapEstimate ?? Infinity;
+    return rival >= 0 && pace(rival) < pace(me) - 0.02;
+  };
+
   /** Is there a car to overtake just ahead? */
   const hasTarget = (race: Race, me: number, progress: number): boolean =>
     race.world.entrants.some((other, i) => {
@@ -153,10 +209,13 @@ export function createAiDriver(options: AiOptions): Controller {
     const { car, position, lap, fault, tuning } = world.entrants[me]!;
     if (!profiles) {
       profiles = lines.map((line) => speedProfile(line, tuning, quota));
-      const times = lines.map((line, k) =>
-        line.step.reduce((sum, step, i) => sum + step / Math.min(profiles![k]![i]!, tuning.topSpeed * line.topSpeed[i]!), 0),
-      );
-      laneLoss = times.map((time) => time - Math.min(...times));
+      laneTimes = lines.map((line, k) => {
+        const times = new Float64Array(line.step.length + 1);
+        line.step.forEach((step, i) => {
+          times[i + 1] = times[i]! + step / Math.min(profiles![k]![i]!, tuning.topSpeed * line.topSpeed[i]!);
+        });
+        return times;
+      });
     }
     const { progress, lateral } = position;
     const speed = Math.hypot(car.vx, car.vy);
@@ -179,12 +238,19 @@ export function createAiDriver(options: AiOptions): Controller {
     if (--countdown <= 0) {
       countdown = AI.decisionInterval;
       targetShift = chooseLane(race, me, speed, shift);
+      chased = isChased(race, me);
     }
     shift = approach(shift, targetShift, AI.laneChangeSpeed * SIM_DT * (0.7 + 0.6 * aggression));
 
+    pressure = chased ? pressure + SIM_DT : Math.max(0, pressure - SIM_DT);
     if (mistake) {
       mistake.left -= SIM_DT;
       if (mistake.left <= 0) mistake = null;
+    } else if (pressure > patience) {
+      // Gives way for a moment: whoever is really faster gets by and leaves.
+      mistake = { kind: 'pressed', left: AI.pressedTime, side: position.sample.curvature > 0 ? -1 : 1 };
+      pressure = 0;
+      patience = newPatience();
     } else if (rng() < mistakeRate * SIM_DT) {
       const kind = (['late', 'lift', 'wide'] as const)[Math.floor(rng() * 3)] ?? 'lift';
       mistake = { kind, left: 0.5 + 0.5 * rng(), side: rng() > 0.5 ? 1 : -1 };
@@ -197,7 +263,7 @@ export function createAiDriver(options: AiOptions): Controller {
     // Steering: aim at a point ahead on the chosen path.
     const reach = lookahead(speed);
     const { halfWidth } = sampleAt(track, progress + reach);
-    const drift = mistake?.kind === 'wide' ? 22 * mistake.side : 0;
+    const drift = mistake?.kind === 'wide' || mistake?.kind === 'pressed' ? 22 * mistake.side : 0;
     let aimLateral = clamp(lateralAt(progress + reach, shift) + drift, -halfWidth, halfWidth);
     if (mistake?.kind === 'off') aimLateral = mistake.side * (halfWidth + 60);
     const steer = steerTowards(track, car, progress, reach, aimLateral, tuning);
@@ -210,6 +276,7 @@ export function createAiDriver(options: AiOptions): Controller {
       pace -= lead > 0 ? difficulty.waitForHumans * lead : difficulty.chaseHumans * lead;
     }
     if (mistake?.kind === 'late') pace *= 1.1;
+    if (mistake?.kind === 'pressed') pace *= AI.pressedPace;
     const planned = blend(profiles, progress + speed * 0.04, shift);
     // On the straights the limit is the engine: a slower pace is a share of what the car can do now.
     const { topSpeed, boostTopSpeed } = tuning;
@@ -221,7 +288,7 @@ export function createAiDriver(options: AiOptions): Controller {
     const excess = speed - limit;
     let throttle = excess < 0 ? clamp(-excess / 8, 0.15, 1) : 0;
     if (mistake?.kind === 'lift') throttle *= 0.4;
-    const brake = excess > 5 ? clamp((excess - 5) / 30, 0.1, 1) : 0;
+    const brake = excess > 3 ? clamp((excess - 3) / AI.brakeSoftness, 0.1, 1) : 0;
 
     if (fault?.kind === 'retirement') {
       // Out of the race: pull over on the wider side and stop there.

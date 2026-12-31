@@ -4,6 +4,7 @@ import { CAR_IDS } from '../../data/cars';
 import { DIFFICULTY_IDS } from '../../data/difficulty';
 import { playerLivery } from '../../data/drivers';
 import { ENGINE_IDS } from '../../data/engines';
+import { IMPACT_IDS } from '../../data/impacts';
 import { LAP_CHOICES } from '../../data/race';
 import { TRACKS } from '../../data/tracks';
 import { DEFAULT_TUNING } from '../../data/tuning';
@@ -16,7 +17,7 @@ import { createCar } from '../../sim/car';
 import type { Track } from '../../sim/track';
 import type { LapRecord, Records } from '../../storage/records';
 import { LANGUAGES, MAX_VOLUME, type Settings } from '../../storage/settings';
-import { COLOR, createPage, drawMap, MenuList, type Screen } from './common';
+import { COLOR, createPage, drawMap, MenuList, type MenuRow, type Screen } from './common';
 
 const CENTRE = WORLD_WIDTH / 2;
 const LENGTH_TEXT: Record<number, TextKey> = { 5: 'raceShort', 10: 'raceMedium', 15: 'raceLong' };
@@ -24,7 +25,7 @@ const LENGTH_TEXT: Record<number, TextKey> = { 5: 'raceShort', 10: 'raceMedium',
 const recordText = ({ name, car, difficulty }: LapRecord): string =>
   [name, t(car), t(difficulty)].filter(Boolean).join(', ');
 
-export function createTitleScreen(go: { race: () => void; records: () => void; options: () => void }): Screen {
+export function createTitleScreen(go: { race: () => void; championship: () => void; load: (() => void) | null; records: () => void; options: () => void }): Screen {
   const view = createPage('');
   const title = centred(t('title'), 260, 150, COLOR.accent);
   title.style.fontWeight = '900';
@@ -32,12 +33,15 @@ export function createTitleScreen(go: { race: () => void; records: () => void; o
   const list = new MenuList(
     [
       { label: t('singleRace'), confirm: go.race },
+      { label: t('championship'), confirm: go.championship },
+      ...(go.load ? [{ label: t('loadGame'), confirm: go.load }] : []),
       { label: t('records'), confirm: go.records },
       { label: t('options'), confirm: go.options },
     ],
     520,
+    64,
   );
-  list.view.position.set(CENTRE - 260, 580);
+  list.view.position.set(CENTRE - 260, 575);
   // The six models lined up under the title
   const cars = CAR_IDS.map((model, i) => {
     const car = new CarView({ ...playerLivery(0, [10, 0, 1, 2, 5, 4][i] ?? i), accent: 0xffffff }, model, false);
@@ -54,6 +58,30 @@ export function createTitleScreen(go: { race: () => void; records: () => void; o
   };
 }
 
+/** Difficulty and length: the same for single races and championships. */
+export function raceRows(settings: Settings, confirm: () => void): MenuRow[] {
+  return [
+    {
+      label: t('difficulty'),
+      value: () => t(settings.difficulty),
+      // Levels do not wrap: after the hardest one there is nothing.
+      change: (step) => {
+        settings.difficulty = DIFFICULTY_IDS[DIFFICULTY_IDS.indexOf(settings.difficulty) + step] ?? settings.difficulty;
+      },
+      confirm,
+    },
+    {
+      label: t('laps'),
+      value: () => {
+        const length = LENGTH_TEXT[settings.laps];
+        return `${settings.laps}${length ? ` (${t(length)})` : ''}`;
+      },
+      change: (step) => (settings.laps = nextOf(LAP_CHOICES, settings.laps, step)),
+      confirm,
+    },
+  ];
+}
+
 export function createSetupScreen(
   settings: Settings,
   tracks: ReadonlyMap<string, Track>,
@@ -62,10 +90,6 @@ export function createSetupScreen(
 ): Screen {
   const view = createPage(t('raceSetup'));
   const ids = TRACKS.map((track) => track.id);
-  const laps = (): string => {
-    const length = LENGTH_TEXT[settings.laps];
-    return `${settings.laps}${length ? ` (${t(length)})` : ''}`;
-  };
   const list = new MenuList(
     [
       {
@@ -77,16 +101,7 @@ export function createSetupScreen(
         },
         confirm: go.next,
       },
-      {
-        label: t('difficulty'),
-        value: () => t(settings.difficulty),
-        // Levels do not wrap: after the hardest one there is nothing.
-        change: (step) => {
-          settings.difficulty = DIFFICULTY_IDS[DIFFICULTY_IDS.indexOf(settings.difficulty) + step] ?? settings.difficulty;
-        },
-        confirm: go.next,
-      },
-      { label: t('laps'), value: laps, change: (step) => (settings.laps = nextOf(LAP_CHOICES, settings.laps, step)), confirm: go.next },
+      ...raceRows(settings, go.next),
       { label: t('next'), confirm: go.next },
     ],
     720,
@@ -139,7 +154,7 @@ export function createRecordsScreen(tracks: ReadonlyMap<string, Track>, records:
 
 export function createOptionsScreen(
   settings: Settings,
-  changed: { audio: () => void; engine: () => void; language: () => void },
+  changed: { audio: () => void; engine: () => void; impact: () => void; language: () => void },
   back: () => void,
 ): Screen {
   const view = createPage(t('options'));
@@ -162,6 +177,16 @@ export function createOptionsScreen(
           settings.engine = nextOf(ENGINE_IDS, settings.engine, step);
           changed.engine();
         },
+      },
+      {
+        label: t('impacts'),
+        value: () => t(settings.impact),
+        change: (step) => {
+          settings.impact = nextOf(IMPACT_IDS, settings.impact, step);
+          changed.impact();
+        },
+        // Hear it again
+        confirm: changed.impact,
       },
       {
         label: t('language'),
