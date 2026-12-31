@@ -1,0 +1,6 @@
+{
+  // Compiles the simulation without DOM types, so any browser API is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/sim", "src/ai", "src/data", "src/core/rng.ts"]
+}
