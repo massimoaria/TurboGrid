@@ -1,11 +1,11 @@
 # CLAUDE.md: Turbo Grid (titolo provvisorio)
 
-Gioco arcade di corse con vista dall'alto, ispirato allo stile di *Super Off Road*, ma con monoposto di tipo Formula 1 e grafica moderna. L'intera pista è sempre visibile in una sola schermata fissa. Corrono 10 auto: 1 o 2 guidate da persone sullo stesso computer, le altre dal PC.
+Gioco arcade di corse con vista dall'alto, ispirato allo stile di *Super Off Road*, ma con monoposto di tipo Formula 1 e grafica moderna. L'intera pista è sempre visibile in una sola schermata fissa. Corrono 12 auto: da 1 a 4 guidate da persone sullo stesso computer, le altre dal PC.
 
 ## 1. Requisiti irrinunciabili
 
 1. La pista è tutta a schermo: niente scrolling, niente split screen.
-2. In gara ci sono sempre 10 auto: 1 umano + 9 IA, oppure 2 umani + 8 IA.
+2. In gara ci sono sempre 12 auto: da 1 a 4 umani, le altre guidate dall'IA (da 11 a 8).
 3. Due modalità: **Gara singola** (pista a scelta) e **Campionato** (tutte le piste in sequenza, con classifica a punti).
 4. Almeno 6 auto selezionabili, con caratteristiche che si sentono davvero alla guida.
 5. Cinque livelli di difficoltà: Base, Intermedio, Avanzato, Pro, Super Pro.
@@ -132,14 +132,14 @@ Otto piste di fantasia, definite come dati (`data/tracks/`), non come codice:
 | 7 | Vulcano | Lava e roccia | Larghezza variabile, ghiaia insidiosa |
 | 8 | Gran Finale | Stadio notturno | Tracciato a otto con ponte |
 
-Formato: punti di controllo di una spline chiusa, larghezza in ogni punto, zone di superficie, muri, linea di partenza, 10 posizioni in griglia, checkpoint, tema grafico. Da questi dati si derivano geometria, collisioni, traiettoria IA e miniatura per i menu.
+Formato: punti di controllo di una spline chiusa, larghezza in ogni punto, zone di superficie, muri, linea di partenza, 12 posizioni in griglia, checkpoint, tema grafico. Da questi dati si derivano geometria, collisioni, traiettoria IA e miniatura per i menu.
 
 Vincoli da controllare con un validatore automatico:
 
 - tutto il tracciato sta nello schermo e non finisce sotto l'HUD;
 - i tratti non contigui non si sovrappongono (salvo il ponte);
 - nessuna curva ha raggio troppo stretto per la larghezza della pista;
-- la griglia contiene 10 auto senza sovrapposizioni.
+- la griglia contiene 12 auto senza sovrapposizioni.
 
 Per il ponte, assegna a ogni tratto un livello: le auto si toccano solo se sono sullo stesso livello e l'ordine di disegno segue il livello.
 
@@ -165,7 +165,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 - La compensazione del distacco modifica la velocità che l'IA *cerca* di tenere, mai i limiti fisici dell'auto.
 - **L'IA non bara**, nemmeno a Super Pro: stessa fisica, stesso boost, stesse regole.
 - Base deve essere vincibile da chi gioca per la prima volta; Super Pro deve impegnare un giocatore esperto.
-- Gli aiuti si possono disattivare. In due giocatori la difficoltà è comune, gli aiuti sono individuali.
+- Gli aiuti si possono disattivare. Con più giocatori la difficoltà è comune, gli aiuti sono individuali.
 
 ## 8. Regole di gara
 
@@ -177,7 +177,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 
 Campionato:
 
-- 8 gare, punti **25-18-15-12-10-8-6-4-2-1**. A parità contano le vittorie, poi i secondi posti e così via.
+- 8 gare, punti **25-18-15-12-10-8-6-4-2-1** ai primi 10, zero all'11° e al 12°. A parità contano le vittorie, poi i secondi posti e così via.
 - Umani e IA mantengono auto e identità per tutto il campionato.
 - **Officina tra le gare:** i premi in denaro comprano miglioramenti (velocità, accelerazione, tenuta, freni; massimo 3 livelli ciascuno) e cariche boost extra. Anche l'IA spende con le stesse regole. L'officina si può disattivare all'inizio.
 - I miglioramenti devono contare, senza rendere impossibile la rimonta a chi è indietro.
@@ -202,7 +202,8 @@ Titolo → numero di giocatori → modalità → difficoltà → auto e colore (
 - Usa `KeyboardEvent.code`, così i comandi non dipendono dal layout. Tasti riassegnabili.
 - In giocatore singolo sono validi entrambi i set di tasti.
 - Tutti i menu si usano da tastiera e gamepad. Gestisci lo scollegamento del gamepad mettendo in pausa.
-- Molte tastiere non leggono tanti tasti insieme: suggerisci un gamepad nella schermata per due giocatori.
+- Molte tastiere non leggono tanti tasti insieme: suggerisci un gamepad nella schermata per più giocatori.
+- Fino a 4 giocatori: ognuno sceglie il proprio dispositivo, cioè uno dei due set di tasti o un gamepad. Al massimo 2 giocano da tastiera; il terzo e il quarto usano un gamepad.
 
 ### Direzione artistica
 
@@ -210,8 +211,8 @@ Titolo → numero di giocatori → modalità → difficoltà → auto e colore (
 - Asfalto con grana, traiettoria gommata, cordoli, erba, tribune, alberi e dettagli animati a tema.
 - Auto con ombra, ruote anteriori che sterzano, luci dei freni, fiamma del boost.
 - Effetti: segni di gomma persistenti, fumo, scintille, polvere, schizzi, coriandoli. Bagliori nelle piste notturne. Vibrazione dello schermo leggera e disattivabile.
-- **La leggibilità viene prima degli effetti.** Le auto umane si riconoscono subito: contorno luminoso e marcatore P1/P2.
-- HUD compatto ai bordi: posizione, giro, boost, tempo e classifica dei 10. Non copre mai la pista.
+- **La leggibilità viene prima degli effetti.** Le auto umane si riconoscono subito: contorno luminoso e marcatore P1-P4.
+- HUD compatto ai bordi: posizione, giro, boost, tempo e classifica dei 12. Non copre mai la pista.
 - Non affidare informazioni al solo colore: aggiungi numeri o simboli.
 
 ### Audio
@@ -220,7 +221,7 @@ Motore con tono legato alla velocità, sgommate, urti, boost, semaforo, pubblico
 
 ## 10. Qualità e verifiche
 
-**Prestazioni:** 60 fps stabili a 1080p con 10 auto ed effetti su un portatile con grafica integrata. Riusa gli oggetti delle particelle; disegna gli sfondi statici una sola volta.
+**Prestazioni:** 60 fps stabili a 1080p con 12 auto ed effetti su un portatile con grafica integrata. Riusa gli oggetti delle particelle; disegna gli sfondi statici una sola volta.
 
 **Test automatici minimi:**
 
@@ -229,7 +230,7 @@ Motore con tono legato alla velocità, sgommate, urti, boost, semaforo, pubblico
 - classifica, punti e spareggi;
 - collisioni senza attraversamento dei muri alla velocità massima con boost;
 - validità di tutte le piste;
-- 10 auto IA completano 5 giri su ogni pista e a ogni difficoltà;
+- 12 auto IA completano 5 giri su ogni pista e a ogni difficoltà;
 - salvataggio, ripresa e gestione di dati corrotti.
 
 **Simulatore di bilanciamento:**
@@ -253,8 +254,8 @@ Procedi una fase alla volta. A fine fase il gioco deve essere avviabile. **Ferma
 | Fase | Contenuto | Completata quando |
 |---|---|---|
 | 1. Guida | Progetto, loop, pista 1, un'auto, tastiera | Guidare da soli è già divertente |
-| 2. Gara | Superfici, muri, urti, giri, IA di base, 10 auto | Si completa una gara di 5 giri contro 9 IA |
-| 3. Due giocatori | Secondo giocatore, gamepad, HUD, semaforo, risultati | Due persone finiscono una gara insieme |
+| 2. Gara | Superfici, muri, urti, giri, IA di base, 12 auto | Si completa una gara di 5 giri contro 11 IA |
+| 3. Più giocatori | Da 2 a 4 giocatori, assegnazione di tastiera e gamepad, HUD, semaforo, risultati | Da 2 a 4 persone finiscono una gara insieme |
 | 4. Contenuti | 6 auto, 8 piste, 5 difficoltà, menu completi | Ogni combinazione è giocabile; piste e IA superano i test |
 | 5. Campionato | Punti, classifica, officina, salvataggi | Un campionato arriva alla premiazione, anche dopo una ripresa |
 | 6. Aspetto e suono | Temi, luci, particelle, audio, animazioni | Raggiunti direzione artistica e 60 fps |
