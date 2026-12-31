@@ -164,7 +164,7 @@ export function createRecordsScreen(tracks: ReadonlyMap<string, Track>, records:
 
 export function createOptionsScreen(
   settings: Settings,
-  changed: { audio: () => void; engine: () => void; impact: () => void; detail: () => void; language: () => void },
+  changed: { audio: () => void; engine: () => void; impact: () => void; keys: () => void; language: () => void },
   back: () => void,
 ): Screen {
   const view = createPage(t('options'));
@@ -206,11 +206,9 @@ export function createOptionsScreen(
       {
         label: t('detail'),
         value: () => t(settings.fullDetail ? 'detailFull' : 'detailLight'),
-        change: () => {
-          settings.fullDetail = !settings.fullDetail;
-          changed.detail();
-        },
+        change: () => (settings.fullDetail = !settings.fullDetail),
       },
+      { label: t('keys'), info: () => t('keysInfo'), confirm: changed.keys },
       {
         label: t('language'),
         value: () => t('languageName'),
@@ -223,7 +221,7 @@ export function createOptionsScreen(
     ],
     900,
   );
-  list.view.position.set(CENTRE - 450, 200);
+  list.view.position.set(CENTRE - 450, 180);
   view.addChild(list.view);
   return {
     view,

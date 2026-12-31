@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from '../src/data/tracks';
 import { DEFAULT_TUNING } from '../src/data/tuning';
-import { isDark, resolveWeather, underWeather, WEATHER, WEATHER_IDS } from '../src/data/weather';
+import { DIFFICULTIES, DIFFICULTY_IDS } from '../src/data/difficulty';
+import { difficultyUnder, isDark, resolveWeather, underWeather, WEATHER, WEATHER_IDS } from '../src/data/weather';
 import { growPatches, patchAt, planPatches } from '../src/sim/patches';
 import { buildTrack, sampleAt } from '../src/sim/track';
 
@@ -11,6 +12,18 @@ describe('weather', () => {
     const drawn = Array.from({ length: total }, (_, i) => resolveWeather('random', 'desert', i / total));
     for (const id of WEATHER_IDS) expect(drawn.filter((d) => d === id).length / total).toBeCloseTo(WEATHER[id].chance, 2);
     expect(WEATHER_IDS.reduce((sum, id) => sum + WEATHER[id].chance, 0)).toBeCloseTo(1);
+  });
+
+  it('makes the AI use more of its margin on a slippery road, never more than the car has', () => {
+    for (const id of DIFFICULTY_IDS) {
+      const dry = DIFFICULTIES[id];
+      expect(difficultyUnder(dry, 'sun')).toEqual(dry);
+      const wet = difficultyUnder(dry, 'snow');
+      expect(wet.cornerQuota).toBeGreaterThanOrEqual(dry.cornerQuota);
+      expect(wet.cornerQuota).toBeLessThanOrEqual(1);
+      expect(wet.speedQuota).toBeLessThanOrEqual(1);
+    }
+    expect(difficultyUnder(DIFFICULTIES.base, 'snow').cornerQuota).toBeGreaterThan(DIFFICULTIES.base.cornerQuota);
   });
 
   it('keeps the night tracks dark, unless the sun is asked for', () => {

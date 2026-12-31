@@ -10,7 +10,7 @@ import { ENGINE_IDS } from './data/engines';
 import { boostChargesFor, START } from './data/race';
 import { TRACKS } from './data/tracks';
 import { DEFAULT_TUNING, type Tuning } from './data/tuning';
-import { resolveWeather, underWeather, type WeatherId } from './data/weather';
+import { difficultyUnder, resolveWeather, underWeather, type WeatherId } from './data/weather';
 import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
 import { setLanguage } from './i18n';
 import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
@@ -29,6 +29,7 @@ import { Saves } from './storage/saves';
 import { adoptPlayers, loadSettings, MAX_VOLUME, saveSettings, type PlayerSetup } from './storage/settings';
 import { createAwards, createChampionshipSetup, createLoadScreen, createPaddock, createSaveScreen } from './ui/screens/championship';
 import type { Screen } from './ui/screens/common';
+import { createKeysScreen } from './ui/screens/keys';
 import { createGarageScreen } from './ui/screens/garage';
 import { createOptionsScreen, createRecordsScreen, createSetupScreen, createTitleScreen } from './ui/screens/menus';
 import { createWorkshop } from './ui/screens/workshop';
@@ -49,7 +50,7 @@ async function start(): Promise<void> {
   document.body.append(app.canvas);
 
   const tuning: Tuning = { ...DEFAULT_TUNING };
-  const settings = loadSettings(localStorage);
+  const settings = loadSettings(localStorage, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   setLanguage(settings.language);
   const save = (): void => saveSettings(localStorage, settings);
   const records = new Records(localStorage);
@@ -247,7 +248,7 @@ async function start(): Promise<void> {
           audio: () => audio.setVolumes(settings),
           engine: () => audio.setEngine(settings.engine),
           impact: () => audio.setImpact(settings.impact),
-          detail: () => undefined,
+          keys: () => open(() => createKeysScreen(settings.keys, save, openOptions)),
           language: () => {
             setLanguage(settings.language);
             openOptions();
@@ -277,13 +278,13 @@ async function start(): Promise<void> {
       const saved = championship?.competitors[slot]?.human;
       if (saved) saved.aids = aids;
       // Read from the player each time: a reconnected controller may have another number.
-      const input = (): Command => (alone ? anyCommand(keyboard, gamepads) : deviceCommand(player.device, keyboard, gamepads));
+      const input = (): Command => (alone ? anyCommand(keyboard, gamepads, settings.keys) : deviceCommand(player.device, keyboard, gamepads, settings.keys));
       return { controller: aids ? withAssist(input, difficulty.assist, track, idealLine) : input, model: car, color, name };
     });
     // The race itself is deterministic; only these two choices are not.
     const seed = Math.floor(Math.random() * 2 ** 31);
     const extraHold = Math.random() * START.extraHold;
-    const field = createField({ track, lines, difficulty, laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
+    const field = createField({ track, lines, difficulty: difficultyUnder(difficulty, ground.weather), laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
     const race = new Race(track, underWeather(tuning, ground.weather), field, laps, extraHold, planPatches(track, ground.weather, seed));
     current = { race, view: new RaceView(race, field, settings, app.renderer, ground, championship && pointsFor) };
     scene.addChild(current.view.view);
@@ -404,6 +405,7 @@ async function start(): Promise<void> {
     if (taken) save();
     return taken;
   };
+  keyboard.onCode = (code) => screen?.capture?.(code) ?? false;
   onMenuKeys(keyboard, menuPress);
   keyboard.onPress('KeyR', restart);
   keyboard.onPress('KeyQ', leave);
@@ -445,7 +447,7 @@ async function start(): Promise<void> {
       fit(settings.shake && !paused ? current.view.shake : undefined);
     }
     demo?.update(seconds);
-    if (scenery && !paused) scenery.view.update(seconds, settings.fullDetail);
+    if (scenery && !paused) scenery.view.update(seconds, settings.fullDetail, !settings.shake);
     screen?.update?.();
     curtain.alpha = Math.max(0, curtain.alpha - seconds / 0.3);
     curtain.visible = curtain.alpha > 0;

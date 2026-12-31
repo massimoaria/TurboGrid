@@ -12,6 +12,7 @@ import { createText } from '../../render/text';
 import { createCar } from '../../sim/car';
 import type { PlayerSetup, Settings } from '../../storage/settings';
 import { COLOR, createPage, type Screen } from './common';
+import { keySetName } from './keys';
 
 const CARD = { width: 410, height: 745, gap: 30, top: 150 };
 const STATS: readonly [Exclude<keyof CarStats, 'trim'>, TextKey][] = [
@@ -132,8 +133,7 @@ export function createGarageScreen(
   view.addChild(...cards.map((c) => c.view), lights, warning);
 
   const deviceName = (device: DeviceId): string => {
-    if (device === 'wasd') return t('deviceWasd');
-    if (device === 'arrows') return t('deviceArrows');
+    if (device === 'wasd' || device === 'arrows') return `${t('keyboard')}: ${keySetName(settings.keys[device])}`;
     const name = padName(Number(device.slice(3)));
     return name.length > 26 ? `${name.slice(0, 25)}…` : name;
   };

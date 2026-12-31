@@ -14,10 +14,11 @@ export interface Screen {
   press(device: DeviceId, action: MenuAction): void;
   /** Called every frame. */
   update?(): void;
+  /** Takes the next key for itself, if it is waiting for one. */
+  capture?(code: string): boolean;
 }
 
-/** Dark veil over the track, title and key hints. */
-/** `veil` is how much the track behind is darkened. */
+/** Dark veil over the track, title and key hints. `veil` is how much the track behind is darkened. */
 export function createPage(title: string, hint = t('menuHint'), veil = 0.86): Container {
   const page = new Container();
   const heading = centred(title, 92, 60);

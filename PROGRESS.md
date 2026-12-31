@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**Fase attuale:** 7 (Rifinitura), in corso.
+**Fase attuale:** 7 (Rifinitura), completata nel codice. **In attesa della prova dell'utente.** Poi, se approvato, gioco in rete locale (fase 8).
 Fasi da 1 a 6 approvate dall'utente il 31/12/2026.
 
 Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
@@ -80,20 +80,22 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Suoni del pubblico, della pioggia e dei menu**: livelli in `data/audio.ts`.
 
 - **Fine gara** (segnalazione dell'utente: "è rimasto freezato"): il gioco non era bloccato, ma dopo il traguardo e ai risultati quasi nessun comando rispondeva. Ora Spazio, Invio, Esc, A e Start portano ai risultati e poi avanti, dopo 1,2 s di lettura.
+- **Fase 7, bilanciamento:** 200 gare per livello, ogni modello vince fra l'11% e il 25%, giro medio più veloce a ogni livello, nessun riposizionamento. Intermedio reso più facile (79% e 71%): il giocatore occasionale simulato passa dall'8° al 5° posto medio. Sul bagnato `SLIPPERY_PACE` alza il passo dell'IA dei livelli facili.
+- **Fase 7, tasti** (`data/keys.ts`, `ui/screens/keys.ts`): i tasti di guida si scelgono nelle opzioni; se un tasto è già usato i due si scambiano. I menu usano sempre quelli fissi, così nessuno resta bloccato.
+- **Fase 7, accessibilità:** l'opzione "Vibrazione e lampi" spegne anche i flash; parte spenta se il sistema chiede meno movimento.
+- **GitHub:** repository privato `TurboGrid`. Ogni push su `main` esegue lint, build e test.
 
 ## Problemi aperti
 
-- **Base più facile sul bagnato:** il principiante simulato, con gli aiuti, vince 5-8 gare su 8 su alcune piste con pioggia o neve (sull'asciutto 1 su 8). Da valutare con persone vere; in fase 7 si può alzare il passo dell'IA sul bagnato.
 - I record sul giro non distinguono il meteo: in pratica si battono solo sull'asciutto.
 
-- Bilanciamento auto a Pro, 400 gare: ogni modello vince fra il 13% e il 21%. Agli altri livelli non è stato misurato.
-- **Intermedio ancora duro** su Bosco Nero, Neon City e Vulcano: il giocatore occasionale simulato arriva 8°-10°. Porto Vecchio, Passo Alpino e Gran Finale non riprovati dopo la modifica.
-- Riassegnazione dei tasti non ancora presente: fase 7, con le altre opzioni.
 
 - L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente, compresi pubblico, pioggia e menu.
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
-- Fra sole IA in campionato la pole vince circa il 30% delle gare (prima quasi il 60%). Il campione dipende poco dal talento del pilota: da rivedere in fase 7.
+- Fra sole IA, a Super Pro in campionato la pole vince fra il 30% e il 45% delle gare (12 campionati simulati): chi sta davanti si supera con fatica. A Base circa il 5%. Il campione è di solito uno dei piloti con più talento.
+- **App Windows compilata ma mai avviata:** serve un PC Windows. L'app Mac è stata avviata, ma senza l'avviso di sicurezza che compare a chi la scarica dal browser.
+- `npm audit` segnala vulnerabilità solo negli strumenti di compilazione (electron-builder), non nel gioco.
 - Su questo Mac con CPU rallentata 4 volte: mediana 8-9 ms per fotogramma, 95° percentile 11-12 ms, anche con pioggia forte e neve. La scheda grafica non è stata rallentata: resta da provare un portatile con grafica integrata.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 

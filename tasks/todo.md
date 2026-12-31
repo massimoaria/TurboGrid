@@ -119,6 +119,14 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - [x] Lint, build, test, prova nel browser, prestazioni
 - [x] **Stop: prova dell'utente** (approvata; corretti i comandi a fine gara)
 
+## Fase 7: Rifinitura
+- [x] Misurare i modelli a tutti i livelli e i principianti simulati su tutte le piste
+- [x] Intermedio più facile, livelli facili meno facili sul bagnato
+- [x] Scelta dei tasti di guida
+- [x] Lampi disattivabili, rispetto delle preferenze di sistema
+- [x] README, app per Mac e Windows, controlli automatici su GitHub
+- [ ] **Stop: prova dell'utente**
+
 ## Fasi successive
 
 Il piano dettagliato di ciascuna si scrive al suo inizio.

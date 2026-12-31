@@ -13,7 +13,7 @@ Tutto è di fantasia: nomi, auto, piloti e circuiti. Grafica e suoni sono genera
 | Boost | Spazio | Invio | A / ✕ |
 | Pausa | Esc | Esc | Start |
 
-Il terzo e il quarto giocatore usano un controller.
+I tasti di guida si cambiano in Opzioni → Tasti di guida. Il terzo e il quarto giocatore usano un controller.
 
 ## Sviluppo
 

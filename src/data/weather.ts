@@ -1,3 +1,4 @@
+import type { Difficulty } from './difficulty';
 import type { ThemeId } from './tracks/types';
 import type { Tuning } from './tuning';
 
@@ -47,6 +48,18 @@ export const WEATHER: Record<WeatherId, Weather> = {
   heavyRain: { grip: 0.75, braking: 0.75, acceleration: 0.9, topSpeed: 0.95, chance: 0.15, rain: 1, snow: false, squeal: 0.3, patches: { surface: 'puddle', perThousand: 2.6 } },
   snow: { grip: 0.62, braking: 0.62, acceleration: 0.82, topSpeed: 0.92, chance: 0.15, rain: 0, snow: true, squeal: 0.12, patches: { surface: 'ice', perThousand: 2 } },
 };
+
+/**
+ * On a slippery road everybody is slower, and the unused margin of the easy levels would become too large:
+ * the AI uses this much more of it for each unit of lost grip. It never goes beyond the limits of the car.
+ */
+export const SLIPPERY_PACE = 0.5;
+
+export function difficultyUnder(difficulty: Difficulty, id: WeatherId): Difficulty {
+  const used = SLIPPERY_PACE * (1 - WEATHER[id].grip);
+  const raise = (quota: number): number => quota + (1 - quota) * used;
+  return { ...difficulty, cornerQuota: raise(difficulty.cornerQuota), speedQuota: raise(difficulty.speedQuota) };
+}
 
 /** Themes made for the night: it is dark there unless the sun is asked for. */
 export const NIGHT_THEMES: readonly ThemeId[] = ['neon', 'stadium'];

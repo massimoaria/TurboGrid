@@ -169,8 +169,8 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 
 | Parametro | Base | Intermedio | Avanzato | Pro | Super Pro |
 |---|---|---|---|---|---|
-| Quota della velocità massima sui rettilinei | 74% | 80% | 90% | 96% | 100% |
-| Quota della velocità limite in curva | 66% | 75% | 90% | 97% | 100% |
+| Quota della velocità massima sui rettilinei | 74% | 79% | 90% | 96% | 100% |
+| Quota della velocità limite in curva | 66% | 71% | 90% | 97% | 100% |
 | Differenza di passo fra il migliore e il peggiore | 14% | 10% | 7% | 5% | 3% |
 | Errori medi per giro | 1,5 | 1,0 | 0,5 | 0,2 | 0,05 |
 | Aggressività nei sorpassi | Minima | Bassa | Media | Alta | Molto alta |
@@ -181,6 +181,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 | Calo di potenza dell'umano, per gara | 10% | 12,5% | 15% | 17,5% | 20% |
 | Aiuti all'umano | Sterzo e frenata | Frenata leggera | No | No | No |
 
+- Con poca aderenza (pioggia, neve) l'IA usa una parte in più del margine lasciato da queste quote, altrimenti i livelli facili diventano troppo facili (`difficultyUnder` in `data/weather.ts`). Mai oltre il 100%.
 - La compensazione del distacco modifica la velocità che l'IA *cerca* di tenere, mai i limiti fisici dell'auto.
 - **L'IA non bara**, nemmeno a Super Pro: stessa fisica, stesso boost, stesse regole.
 - **Imprevisti dell'IA:** ogni tanto le auto guidate dal PC escono di pista, hanno un calo di potenza temporaneo o si ritirano per guasto. Un'auto ritirata accosta, non ostacola nessuno e viene classificata in fondo.

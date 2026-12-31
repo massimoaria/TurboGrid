@@ -1,7 +1,8 @@
 import type { DeviceId, MenuAction } from '../core/lobby';
+import type { KeySets } from '../data/keys';
 import type { Command } from '../sim/car';
 import { combine, type Gamepads, type PadAction } from './gamepad';
-import { KEY_SETS, type Keyboard } from './keyboard';
+import type { Keyboard } from './keyboard';
 
 /** Menu meaning of the keys of the two sets. */
 const MENU_KEYS: Readonly<Record<string, readonly [DeviceId, MenuAction]>> = {
@@ -29,13 +30,13 @@ export function padMenuAction(action: PadAction): MenuAction | null {
 export const padIndex = (device: DeviceId): number | null => (device.startsWith('pad') ? Number(device.slice(3)) : null);
 
 /** Driving command of one device. */
-export function deviceCommand(device: DeviceId, keyboard: Keyboard, gamepads: Gamepads): Command {
-  if (device === 'wasd' || device === 'arrows') return keyboard.command(KEY_SETS[device]);
+export function deviceCommand(device: DeviceId, keyboard: Keyboard, gamepads: Gamepads, keys: KeySets): Command {
+  if (device === 'wasd' || device === 'arrows') return keyboard.command(keys[device]);
   return gamepads.command(padIndex(device) ?? -1);
 }
 
 /** Every device together: a single player can use any of them. */
-export function anyCommand(keyboard: Keyboard, gamepads: Gamepads): Command {
-  const keys = combine(keyboard.command(KEY_SETS.wasd), keyboard.command(KEY_SETS.arrows));
+export function anyCommand(keyboard: Keyboard, gamepads: Gamepads, sets: KeySets): Command {
+  const keys = combine(keyboard.command(sets.wasd), keyboard.command(sets.arrows));
   return combine(keys, gamepads.anyCommand());
 }

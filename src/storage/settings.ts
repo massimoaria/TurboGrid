@@ -3,6 +3,7 @@ import { CAR_IDS, type CarId } from '../data/cars';
 import { DIFFICULTY_IDS, type DifficultyId } from '../data/difficulty';
 import { DEFAULT_COLORS, DRIVERS } from '../data/drivers';
 import { ENGINE_IDS, type EngineId } from '../data/engines';
+import { parseKeys, type KeySets } from '../data/keys';
 import { IMPACT_IDS, type ImpactId } from '../data/impacts';
 import { DEFAULT_LAPS, LAP_CHOICES } from '../data/race';
 import { TRACKS } from '../data/tracks';
@@ -34,7 +35,8 @@ export interface Settings {
   effects: number;
   engine: EngineId;
   impact: ImpactId;
-  /** The screen shakes when a player's car is hit. */
+  keys: KeySets;
+  /** The screen shakes when a player's car is hit, and lights flash around the track. */
   shake: boolean;
   /** Moving surroundings and all the particles; off for slower computers. */
   fullDetail: boolean;
@@ -82,8 +84,8 @@ function loadPlayers(saved: Record<string, unknown>): PlayerSetup[] {
   });
 }
 
-/** Reads the saved settings; anything missing or damaged falls back to its default. */
-export function loadSettings(store: Store): Settings {
+/** Reads the saved settings; anything missing or damaged falls back to its default. `calm`: the system asks for less motion. */
+export function loadSettings(store: Store, calm = false): Settings {
   const saved = readStore(store, KEY);
   const volume = (value: unknown, silent: boolean): number => {
     if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_VOLUME) return value;
@@ -101,7 +103,8 @@ export function loadSettings(store: Store): Settings {
     effects: volume(saved.effects, saved.audio === 'music' || saved.audio === 'off'),
     engine: pick(ENGINE_IDS, saved.engine, 'v6'),
     impact: pick(IMPACT_IDS, saved.impact, 'metal'),
-    shake: pick([true, false], saved.shake, true),
+    keys: parseKeys(saved.keys),
+    shake: pick([true, false], saved.shake, !calm),
     fullDetail: pick([true, false], saved.fullDetail, true),
     language: pick(LANGUAGES, saved.language, 'it'),
   };

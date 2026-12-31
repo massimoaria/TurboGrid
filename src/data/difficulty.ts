@@ -49,8 +49,8 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     assist: { steering: 0.85, braking: 1 },
   },
   intermediate: {
-    speedQuota: 0.8,
-    cornerQuota: 0.75,
+    speedQuota: 0.79,
+    cornerQuota: 0.71,
     spread: 0.1,
     mistakesPerLap: 1,
     offsPerRace: 0.3,

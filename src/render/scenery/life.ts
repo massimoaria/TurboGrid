@@ -27,6 +27,7 @@ export class Life {
   private readonly skyLights = new Container();
   private readonly moves: Move[] = [];
   private time = random(0, 100);
+  private calm = false;
 
   constructor() {
     for (const layer of [this.lights, this.skyLights]) layer.blendMode = 'add';
@@ -38,7 +39,8 @@ export class Life {
     this.sky.mask = clip;
   }
 
-  update(seconds: number, full: boolean): void {
+  update(seconds: number, full: boolean, calm: boolean): void {
+    this.calm = calm;
     this.time += seconds;
     this.air.visible = full;
     for (const move of this.weatherMoves) move(this.time);
@@ -71,7 +73,8 @@ export class Life {
     const flash = this.sprite(textures().glow, 0, 0, 34, 34, 0xffffff, this.lights);
     let next = 0;
     this.moves.push((time) => {
-      if (time > next) {
+      if (this.calm) flash.alpha = 0;
+      else if (time > next) {
         next = time + random(0.5, 2.6);
         const seat = seats[Math.floor(Math.random() * seats.length)];
         if (seat) flash.position.set(seat.x, seat.y);
@@ -121,7 +124,7 @@ export class Life {
     const [phase, speed] = [random(0, TAU), random(0.8, 1.6)];
     this.moves.push((time) => {
       const t = Math.sin(time * speed + phase);
-      sprite.alpha = sharp ? alpha * (t > 0.93 && Math.sin(time * 60) > 0 ? 0.15 : 1) : alpha * (0.72 + 0.28 * t);
+      sprite.alpha = sharp ? alpha * (!this.calm && t > 0.93 && Math.sin(time * 60) > 0 ? 0.15 : 1) : alpha * (0.72 + 0.28 * t);
     });
   }
 

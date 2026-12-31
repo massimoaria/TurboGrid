@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { combine } from '../src/input/gamepad';
-import { Keyboard, KEY_SETS } from '../src/input/keyboard';
+import { bindKey, DEFAULT_KEYS, defaultKeys, parseKeys } from '../src/data/keys';
+import { Keyboard } from '../src/input/keyboard';
 
 function setup() {
   const target = new EventTarget();
@@ -8,7 +9,7 @@ function setup() {
   const send = (type: string, code = '', key = ''): void => {
     target.dispatchEvent(Object.assign(new Event(type), { code, key }));
   };
-  return { send, keyboard, command: () => combine(keyboard.command(KEY_SETS.wasd), keyboard.command(KEY_SETS.arrows)) };
+  return { send, keyboard, command: () => combine(keyboard.command(DEFAULT_KEYS.wasd), keyboard.command(DEFAULT_KEYS.arrows)) };
 }
 
 const IDLE = { throttle: 0, brake: 0, steer: 0, boost: false };
@@ -40,5 +41,34 @@ describe('keyboard', () => {
       recover();
       expect(command()).toEqual(IDLE);
     }
+  });
+});
+
+describe('chosen keys', () => {
+  it('drive the car, and are handed over while choosing', () => {
+    const { send, keyboard } = setup();
+    const keys = defaultKeys();
+    expect(bindKey(keys, 'wasd', 'boost', 'ShiftLeft')).toBe(true);
+    send('keydown', 'ShiftLeft');
+    expect(keyboard.command(keys.wasd).boost).toBe(true);
+    const seen: string[] = [];
+    keyboard.onCode = (code) => seen.push(code) > 0;
+    send('keydown', 'KeyW');
+    expect(seen).toEqual(['KeyW']);
+    expect(keyboard.command(keys.wasd).throttle).toBe(0);
+  });
+
+  it('swap when already taken, and refuse those of the game', () => {
+    const keys = defaultKeys();
+    bindKey(keys, 'wasd', 'throttle', 'ArrowUp');
+    expect([keys.wasd.throttle, keys.arrows.throttle]).toEqual(['ArrowUp', 'KeyW']);
+    for (const code of ['Escape', 'KeyR', 'KeyQ', 'MetaLeft', '']) expect(bindKey(keys, 'wasd', 'boost', code)).toBe(false);
+    expect(parseKeys(structuredClone(keys))).toEqual(keys);
+  });
+
+  it('go back to the usual ones if the saved ones are damaged', () => {
+    const twice = defaultKeys();
+    twice.arrows.boost = twice.wasd.boost;
+    for (const bad of [null, 'x', {}, { wasd: { throttle: 3 } }, twice]) expect(parseKeys(bad)).toEqual(defaultKeys());
   });
 });

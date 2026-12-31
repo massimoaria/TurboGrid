@@ -1,13 +1,5 @@
+import type { KeyAction, KeyBindings } from '../data/keys';
 import type { Command } from '../sim/car';
-
-type Action = 'throttle' | 'brake' | 'left' | 'right' | 'boost';
-export type KeyBindings = Record<Action, readonly string[]>;
-
-/** Values are `KeyboardEvent.code`, so they do not depend on the layout. */
-export const KEY_SETS = {
-  wasd: { throttle: ['KeyW'], brake: ['KeyS'], left: ['KeyA'], right: ['KeyD'], boost: ['Space'] },
-  arrows: { throttle: ['ArrowUp'], brake: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], boost: ['Enter'] },
-} as const satisfies Record<string, KeyBindings>;
 
 /**
  * On Mac laptops Fn turns arrows into these keys: an arrow pressed before Fn and released
@@ -26,16 +18,22 @@ export class Keyboard {
 
   /** Receives the typed text before anything else; returns true to keep the key for itself. */
   onType: ((key: string) => boolean) | null = null;
+  /** Receives each key (`code`) before anything else, to choose new ones; returns true to keep it for itself. */
+  onCode: ((code: string) => boolean) | null = null;
 
   constructor(target: Pick<Window, 'addEventListener'>) {
     target.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!e.repeat && this.onCode?.(e.code)) {
+        e.preventDefault();
+        return;
+      }
       // A key held down writes once, but goes on deleting.
       if (this.onType?.(e.repeat && e.key !== 'Backspace' ? '' : e.key)) {
         e.preventDefault();
         return;
       }
-      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (/^(Space|Arrow|Tab|Slash|Quote|Backspace|F\d)/.test(e.code)) e.preventDefault();
       if (!e.repeat) this.pressHandlers.get(e.code)?.();
       this.held.add(e.code);
     });
@@ -57,8 +55,8 @@ export class Keyboard {
     this.pressHandlers.set(code, handler);
   }
 
-  command(keys: KeyBindings): Command {
-    const on = (action: Action): number => (keys[action].some((c) => this.held.has(c)) ? 1 : 0);
+  command(keys: Readonly<KeyBindings>): Command {
+    const on = (action: KeyAction): number => (this.held.has(keys[action]) ? 1 : 0);
     return {
       throttle: on('throttle'),
       brake: on('brake'),

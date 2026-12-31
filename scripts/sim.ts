@@ -6,7 +6,7 @@ import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from '../src/data/dif
 import { boostChargesFor, DEFAULT_LAPS } from '../src/data/race';
 import { TRACKS } from '../src/data/tracks';
 import { DEFAULT_TUNING } from '../src/data/tuning';
-import { underWeather, WEATHER_IDS, type WeatherId } from '../src/data/weather';
+import { difficultyUnder, underWeather, WEATHER_IDS, type WeatherId } from '../src/data/weather';
 import { planPatches } from '../src/sim/patches';
 import { Race } from '../src/sim/race';
 import { buildTrack } from '../src/sim/track';
@@ -46,7 +46,7 @@ for (const def of tracks) {
       // Different on each track, or the same grids would come back on all of them.
       const seed = Number(values.seed) + r + 1000 * TRACKS.indexOf(def);
       raceId++;
-      const field = createField({ track, lines, difficulty: DIFFICULTIES[difficulty as DifficultyId], seed, humans: [], laps });
+      const field = createField({ track, lines, difficulty: difficultyUnder(DIFFICULTIES[difficulty as DifficultyId], weather as WeatherId), seed, humans: [], laps });
       const race = new Race(track, tuning, field, laps, 0, planPatches(track, weather as WeatherId, seed));
       while (race.phase !== 'over') race.step();
       race.standings.forEach((car, place) => {

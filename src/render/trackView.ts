@@ -248,8 +248,8 @@ export interface TrackView {
   bridge: Container | null;
   /** Above all the cars: clouds, birds, snow. */
   sky: Container;
-  /** Moves the weather and, with full details, what is alive around the track. */
-  update(seconds: number, full: boolean): void;
+  /** Moves the weather and, with full details, what is alive around the track. `calm`: no flashing lights. */
+  update(seconds: number, full: boolean, calm: boolean): void;
   destroy(): void;
 }
 
@@ -300,7 +300,7 @@ export function createTrackView(track: Track, weather: WeatherId): TrackView {
     life.fillSky(track.theme, weather, dark);
     if (veil) life.dim(veil);
     // Everything takes its place, even if it will never move.
-    life.update(0, true);
+    life.update(0, true, true);
     const whole = new Container();
     whole.addChild(ground, life.ground);
     return {
@@ -309,7 +309,7 @@ export function createTrackView(track: Track, weather: WeatherId): TrackView {
       theme,
       bridge,
       sky: life.sky,
-      update: (seconds, full) => life.update(seconds, full),
+      update: (seconds, full, calm) => life.update(seconds, full, calm),
       destroy: () => {
         for (const part of [whole, bridge, life.sky]) part?.destroy({ children: true });
       },
