@@ -28,6 +28,8 @@ export interface Entrant {
   collisions: number;
   resets: number;
   stuckFor: number;
+  /** Where the car was when it last got going. */
+  stuckAt: { x: number; y: number };
   wrongWayFor: number;
   collisionCooldown: number;
   /** Breakdown in progress. */
@@ -91,6 +93,7 @@ export class World {
       collisions: 0,
       resets: 0,
       stuckFor: 0,
+      stuckAt: { x, y },
       wrongWayFor: 0,
       collisionCooldown: 0,
       fault: null,
@@ -164,13 +167,21 @@ export class World {
 
   /** Puts a car that cannot get going back in the middle of the track. */
   private updateRecovery(entrant: Entrant, i: number, cmd: Command, events: SimEvent[]): void {
-    const { car } = entrant;
+    const { car, stuckAt, fault } = entrant;
+    const { sample, lateral } = entrant.position;
+    // Retiring cars look for a place to stop.
+    if (fault?.kind === 'retirement') return;
+    if (Math.hypot(car.x - stuckAt.x, car.y - stuckAt.y) > RACE.stuckRadius) {
+      entrant.stuckAt = { x: car.x, y: car.y };
+      entrant.stuckFor = 0;
+      return;
+    }
+    // Letting go of the keys, or trying others, does not start the count again.
     const trying = cmd.throttle > 0.1 || cmd.brake > 0.1;
-    const slow = Math.hypot(car.vx, car.vy) < RACE.stuckSpeed;
-    entrant.stuckFor = trying && slow ? entrant.stuckFor + SIM_DT : 0;
+    const along = Math.cos(car.heading) * sample.tx + Math.sin(car.heading) * sample.ty;
+    if (trying || along < 0.5 || Math.abs(lateral) > sample.halfWidth) entrant.stuckFor += SIM_DT;
     if (entrant.stuckFor < RACE.stuckTime) return;
 
-    const { sample } = entrant.position;
     Object.assign(car, {
       x: sample.x,
       y: sample.y,
@@ -182,6 +193,7 @@ export class World {
       immunity: RACE.resetImmunity,
     });
     entrant.stuckFor = 0;
+    entrant.stuckAt = { x: car.x, y: car.y };
     entrant.resets++;
     events.push({ type: 'reset', car: i });
   }

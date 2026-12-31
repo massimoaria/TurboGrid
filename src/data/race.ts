@@ -37,9 +37,12 @@ export const RACE = {
   finishWindow: 10,
   /** Safety limit per lap for races without humans (s). */
   maxLapTime: 60,
-  /** A car trying to move but slower than `stuckSpeed` for this long is put back on track. */
-  stuckTime: 3,
-  stuckSpeed: 20,
+  /**
+   * A car that stays within `stuckRadius` (u) for this long (s) is put back on track. The time counts while
+   * it is off the asphalt or across the track, or while its driver tries to move: standing still on the track is allowed.
+   */
+  stuckTime: 2,
+  stuckRadius: 60,
   resetImmunity: 1.5,
   /** Driving backwards faster than this for `wrongWayTime` triggers the warning. */
   wrongWaySpeed: 40,

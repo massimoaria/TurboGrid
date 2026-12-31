@@ -12,6 +12,7 @@ import { SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from './data/world';
 import { setLanguage, t, type TextKey } from './i18n';
 import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
 import { Gamepads, type PadAction } from './input/gamepad';
+import { KEY_SET_IDS } from './data/keys';
 import { Keyboard } from './input/keyboard';
 import { BUILD } from './net/build';
 import { GuestSession, type Goodbye } from './net/guest';
@@ -441,10 +442,21 @@ async function start(): Promise<void> {
     lost = null;
   }
 
+  /** A car put back on track starts straight, whatever keys were held or lost against the wall. */
+  function freeSteering(slot: number): void {
+    const player = lobby.players[slot];
+    if (!player) return;
+    for (const set of KEY_SET_IDS) {
+      if (lobby.players.length > 1 && player.device !== set) continue;
+      for (const action of ['left', 'right', 'brake'] as const) keyboard.release(settings.keys[set][action]);
+    }
+  }
+
   function onRaceEvent(event: RaceEvent, { race, view, mine }: NonNullable<typeof current>): void {
     audio.onEvent(event, race);
     view.onEvent(event);
     if (event.type === 'over' && championship) finishRound(championship, race);
+    if (event.type === 'reset') freeSteering(mine.indexOf(race.players.indexOf(event.car)));
     if (event.type !== 'lap' || !event.best) return;
     const slot = mine.indexOf(race.players.indexOf(event.car));
     const setup = settings.players[slot];

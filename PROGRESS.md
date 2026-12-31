@@ -90,6 +90,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - `scripts/smoke.mjs` avvia due copie dell'app impacchettata e le collega: GitHub lo esegue su Mac e Windows a ogni compilazione. I computer Windows di GitHub non hanno scheda grafica (0,5 fotogrammi al secondo con due copie): la rete si prova da una pagina ferma, quindi **gioco e rete insieme su Windows** li verifica solo l'utente.
 - Versioni: `npm version patch` e `git push --follow-tags`; se le prove passano, gli installer escono da soli nella pagina Releases. Repository pubblico, licenza MIT.
 - Prove con il server di sviluppo: `TURBOGRID_URL=http://localhost:5173/ npx electron . --user-data-dir=/tmp/a` (solo app non impacchettata).
+- **Auto bloccata a muro (segnalata giocando in rete dal Mac):** ora riparte dal centro dopo 2 s senza spostarsi di 60 u (`stuckTime`, `stuckRadius` in `data/race.ts`), anche premendo tasti a caso o nessuno. Prima il conto ripartiva a ogni rilascio. Sterzo bloccato alla ripartenza: causa probabile, non riprodotta, il menu degli accenti di macOS; disattivato nell'app, e comunque vince l'ultima direzione premuta.
 
 ## Problemi aperti
 

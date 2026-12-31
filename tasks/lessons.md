@@ -21,3 +21,4 @@
 - **Ogni schermata deve rispondere ai tasti di conferma e di uscita**, anche le attese: se i comandi ovvi non fanno nulla, per chi gioca il gioco è bloccato. Provare i finali con tutti i tasti, non solo con quelli scritti nel suggerimento.
 
 - **Tarare la difficoltà anche su chi va forte.** Avevo abbassato l'Intermedio guardando solo il giocatore simulato lento: l'utente ha finito per doppiare tutti. Regola: ogni modifica a un livello si misura con un pilota lento e uno bravo, guardando anche il distacco e i doppiati, e il giudizio dell'utente vale più della simulazione.
+- **I salvataggi automatici si provano come gioca una persona in difficoltà:** tasti a colpi, a caso, nessun tasto. Il test con il gas sempre premuto passava, ma con i tasti a colpi l'auto restava a muro 197 volte su 200.

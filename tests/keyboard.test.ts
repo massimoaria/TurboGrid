@@ -27,6 +27,20 @@ describe('keyboard', () => {
     }
   });
 
+  it('obeys the last direction pressed, even if a release was lost', () => {
+    const { send, keyboard, command } = setup();
+    send('keydown', 'KeyA');
+    send('keydown', 'KeyD');
+    expect(command().steer).toBe(1);
+    send('keyup', 'KeyD');
+    send('keydown', 'KeyD');
+    expect(command().steer).toBe(1);
+    send('keyup', 'KeyD');
+    expect(command().steer).toBe(-1);
+    keyboard.release('KeyA');
+    expect(command().steer).toBe(0);
+  });
+
   it('never leaves keys stuck when their release is lost', () => {
     const { send, keyboard, command } = setup();
     const recoveries = [

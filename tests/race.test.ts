@@ -68,6 +68,35 @@ describe('walls', () => {
     expect(Math.abs(locate(track, car.x, car.y).lateral)).toBeLessThan(5);
     expect(car.immunity).toBeCloseTo(RACE.resetImmunity, 1);
   });
+
+  it('do not hold whoever presses keys at random, or none', () => {
+    const tap = (i: number): Command => ({ ...IDLE, throttle: i % 60 < 40 ? 1 : 0, steer: i % 120 < 60 ? 1 : -1 });
+    for (const press of [tap, () => IDLE]) {
+      const world = new World(track, T, 1);
+      const { car } = world.entrants[0]!;
+      place(world, 0, 100, 75, Math.PI / 2, 0);
+      for (let i = 0; i < 120 * (RACE.stuckTime + 0.1); i++) world.step([press(i)]);
+      expect(world.entrants[0]!.resets).toBe(1);
+      expect(Math.abs(locate(track, car.x, car.y).lateral)).toBeLessThan(15);
+    }
+  });
+
+  it('let the car drive off straight afterwards', () => {
+    const world = new World(track, T, 1);
+    const entrant = world.entrants[0]!;
+    place(world, 0, 100, 75, Math.PI / 2, 0);
+    while (entrant.resets === 0) world.step([{ ...GAS, steer: 1 }]);
+    const start = entrant.car.heading;
+    for (let i = 0; i < 120; i++) world.step([GAS]);
+    expect(Math.abs(entrant.car.heading - start)).toBeLessThan(0.05);
+    expect(Math.hypot(entrant.car.vx, entrant.car.vy)).toBeGreaterThan(150);
+  });
+
+  it('leave alone a car standing on the track', () => {
+    const world = new World(track, T, 1);
+    for (let i = 0; i < 120 * 6; i++) world.step([IDLE]);
+    expect(world.entrants[0]!.resets).toBe(0);
+  });
 });
 
 describe('contacts between cars', () => {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, protocol } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, systemPreferences } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { computerName, createLan } from './lan.js';
@@ -11,6 +11,9 @@ const START = (!app.isPackaged && process.env.TURBOGRID_URL) || `${ORIGIN}/`;
 
 // A real origin of its own: settings and saved games stay in the same place from version to version.
 protocol.registerSchemesAsPrivileged([{ scheme: 'game', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+// On a Mac a letter held down opens the menu of its accents, which may keep the keys that follow, releases included.
+if (process.platform === 'darwin') systemPreferences.setUserDefault('ApplePressAndHoldEnabled', 'boolean', false);
 
 function serveGame() {
   protocol.handle('game', ({ url }) => {

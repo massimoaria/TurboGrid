@@ -34,7 +34,11 @@ export class Keyboard {
         return;
       }
       if (/^(Space|Arrow|Tab|Slash|Quote|Backspace|F\d)/.test(e.code)) e.preventDefault();
-      if (!e.repeat) this.pressHandlers.get(e.code)?.();
+      if (!e.repeat) {
+        this.pressHandlers.get(e.code)?.();
+        // Last in the set: see `command`.
+        this.held.delete(e.code);
+      }
       this.held.add(e.code);
     });
     target.addEventListener('keyup', (e) => {
@@ -51,16 +55,23 @@ export class Keyboard {
     this.held.clear();
   }
 
+  /** Forgets one key, until it is pressed again or repeats. */
+  release(code: string): void {
+    this.held.delete(code);
+  }
+
   onPress(code: string, handler: () => void): void {
     this.pressHandlers.set(code, handler);
   }
 
   command(keys: Readonly<KeyBindings>): Command {
     const on = (action: KeyAction): number => (this.held.has(keys[action]) ? 1 : 0);
+    // With both directions held the last pressed wins: a lost release cannot block the steering.
+    const turn = [...this.held].findLast((code) => code === keys.left || code === keys.right);
     return {
       throttle: on('throttle'),
       brake: on('brake'),
-      steer: on('right') - on('left'),
+      steer: turn === undefined ? 0 : turn === keys.right ? 1 : -1,
       boost: on('boost') === 1,
     };
   }

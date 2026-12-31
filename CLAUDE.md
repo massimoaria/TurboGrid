@@ -113,7 +113,7 @@ Collisioni:
 
 - Tra auto: approssima ogni auto con 3 cerchi e risolvi con impulsi. Gli urti spostano e rallentano, ma non eliminano nessuno.
 - Con i muri: rimbalzo smorzato. Un contatto radente costa poco, uno frontale molto.
-- Le auto non devono mai attraversare i muri né restare incastrate. Se un'auto è ferma o fuori posizione per 3 s, riportala in pista con 1,5 s di immunità agli urti.
+- Le auto non devono mai attraversare i muri né restare incastrate. Se un'auto resta bloccata per 2 s (tasti premuti senza muoversi, o ferma fuori pista), riportala al centro della corsia con 1,5 s di immunità agli urti.
 - Nessun danno permanente nella prima versione.
 
 ## 5. Auto
