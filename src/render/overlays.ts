@@ -1,37 +1,63 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import type { FieldEntry } from '../ai/field';
+import type { AudioMode } from '../data/audio';
 import type { DifficultyId } from '../data/difficulty';
 import { WORLD_WIDTH } from '../data/world';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import type { Race } from '../sim/race';
 import { createText, formatTime } from './text';
 
 const CENTRE = WORLD_WIDTH / 2;
 const PANEL = { color: 0x15161b, alpha: 0.88 };
 
-function centred(text: string, y: number, fontSize: number, color?: number): Container {
+function centred(text: string, y: number, fontSize: number, color?: number): Text {
   const node = createText(text, CENTRE, y, fontSize, color);
   node.anchor.set(0.5);
   return node;
 }
 
-/** Driving aids: `none` when the difficulty does not offer them. */
-export type AidsStatus = 'on' | 'off' | 'none';
-const AIDS_TEXT = { on: 'aidsOn', off: 'aidsOff', none: 'aidsNone' } as const;
+/** Choices shown in the help panel. */
+export interface HelpStatus {
+  difficulty: DifficultyId;
+  laps: number;
+  /** `none` when the difficulty does not offer aids. */
+  aids: 'on' | 'off' | 'none';
+  audio: AudioMode;
+}
 
-/** Controls and difficulty, shown before the start and during a pause. */
-export function createHelp(difficulty: DifficultyId, aids: AidsStatus): Container {
-  const help = new Container();
-  help.addChild(
-    new Graphics().roundRect(CENTRE - 400, 545, 800, 290, 14).fill(PANEL),
-    centred(t('helpDrive'), 580, 22),
-    centred(t('helpBoost'), 614, 22),
-    centred(t('helpPadDrive'), 664, 22),
-    centred(t('helpPadBoost'), 698, 22),
-    centred(`${t('helpDifficulty')} (${t(difficulty)})`, 762, 22, 0xffd84d),
-    centred(t(AIDS_TEXT[aids]), 800, 22, 0xffd84d),
-  );
-  return help;
+const AIDS_TEXT = { on: 'aidsOn', off: 'aidsOff', none: 'aidsNone' } as const;
+const AUDIO_TEXT = { all: 'audioAll', effects: 'audioEffects', music: 'audioMusic', off: 'audioOff' } as const;
+const LENGTH_TEXT: Record<number, TextKey> = { 5: 'raceShort', 10: 'raceMedium', 15: 'raceLong' };
+
+/** Controls and choices, shown before the start and during a pause. */
+export class Help {
+  readonly view = new Container();
+  private readonly choices: Text[];
+
+  constructor() {
+    this.view.addChild(
+      new Graphics().roundRect(CENTRE - 400, 535, 800, 310, 14).fill(PANEL),
+      centred(t('helpDrive'), 563, 21),
+      centred(t('helpBoost'), 594, 21),
+      centred(t('helpPadDrive'), 632, 21),
+      centred(t('helpPadBoost'), 663, 21),
+    );
+    this.choices = [712, 746, 780, 814].map((y) => this.view.addChild(centred('', y, 21, 0xffd84d)));
+  }
+
+  update({ difficulty, laps, aids, audio }: HelpStatus): void {
+    const length = LENGTH_TEXT[laps];
+    const texts = [
+      `${t('helpDifficulty')}: ${t(difficulty)}`,
+      `${t('helpLaps')}: ${laps}${length ? ` (${t(length)})` : ''}`,
+      t(AIDS_TEXT[aids]),
+      `${t('helpAudio')}: ${t(AUDIO_TEXT[audio])}`,
+    ];
+    texts.forEach((text, i) => {
+      const node = this.choices[i];
+      if (node) node.text = text;
+    });
+  }
 }
 
 /** One large message in the middle of the screen. */
@@ -68,8 +94,9 @@ export function createResults(race: Race, field: readonly FieldEntry[]): Contain
     const color = entry.human ? 0xffd84d : 0xffffff;
     if (entry.human) view.addChild(new Graphics().roundRect(left + 12, y - 3, width - 24, row - 2, 5).fill(0x3a3d49));
     const time = race.finishTimes[index] ?? null;
-    const out = race.world.entrants[index]?.out ?? false;
-    const shown = out ? t('retired') : time === null ? '—' : place === 0 ? formatTime(time) : `+${(time - winner).toFixed(2)}`;
+    const entrant = race.world.entrants[index];
+    const lapsDown = race.laps - Math.max(entrant?.lap.completed ?? 0, 0);
+    const shown = entrant?.out ? t('retired') : time === null ? `+${lapsDown} ${t(lapsDown === 1 ? 'lapOne' : 'lapMany')}` : place === 0 ? formatTime(time) : `+${(time - winner).toFixed(2)}`;
     view.addChild(
       createText(String(place + 1), left + 28, y, 20, color),
       new Graphics().roundRect(left + 70, y + 4, 14, 16, 3).fill(entry.livery.color).stroke({ color: 0xffffff, width: 1, alpha: 0.6 }),

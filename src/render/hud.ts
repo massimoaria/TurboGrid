@@ -6,6 +6,8 @@ import type { Race } from '../sim/race';
 import { createText, FONT, formatTime } from './text';
 
 const TOWER_X = 712;
+/** Room for the boost charges (u). */
+const BOOST_WIDTH = 132;
 const TOWER_END = WORLD_WIDTH - 8;
 
 interface Chip {
@@ -90,8 +92,13 @@ export class Hud {
     if (key === this.boostKey) return;
     this.boostKey = key;
     this.boost.clear();
+    // Longer races have more charges: narrower arrows in the same space.
+    const pitch = Math.min(34, BOOST_WIDTH / total);
+    const point = pitch * 0.18;
+    const body = pitch * 0.7;
     for (let i = 0; i < total; i++) {
-      this.boost.poly([i * 34, 0, i * 34 + 24, 0, i * 34 + 30, 11, i * 34 + 24, 22, i * 34, 22, i * 34 + 6, 11]);
+      const x = i * pitch;
+      this.boost.poly([x, 0, x + body, 0, x + body + point, 11, x + body, 22, x, 22, x + point, 11]);
       if (i < charges) this.boost.fill(0xff8a1f);
       else this.boost.stroke({ color: 0x5b5e69, width: 2 });
     }

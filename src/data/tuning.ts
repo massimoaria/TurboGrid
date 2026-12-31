@@ -36,6 +36,7 @@ export interface Tuning {
   boostAcceleration: number;
   /** Boost duration (s). */
   boostDuration: number;
+  /** Charges in a race of the reference length (5 laps). */
   boostCharges: number;
 }
 

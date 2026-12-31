@@ -81,7 +81,7 @@ Modello di guida:
 - La derapata deve essere leggibile e controllabile, mai un testacoda casuale.
 - Lo sterzo dipende dalla velocità: nullo da fermi, pronto a velocità media, più stabile ad alta velocità.
 - **Scia:** dietro un'altra auto, fino a +4% di velocità massima.
-- **Boost:** +20% di velocità massima per circa 1,2 s; 3 cariche per gara, uguali per tutti.
+- **Boost:** +20% di velocità massima per circa 1,2 s; 3 cariche ogni 5 giri (3, 6 o 9 per gara), uguali per tutti.
 
 Superfici:
 
@@ -174,7 +174,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 
 ## 8. Regole di gara
 
-- Giri: 3, 5 (predefinito) o 10. Partenza con semaforo; chi parte in anticipo perde 1 s di accelerazione.
+- Giri: 5 (breve, predefinito), 10 (media) o 15 (lunga). Partenza con semaforo; chi parte in anticipo perde 1 s di accelerazione.
 - Il giro vale solo passando tutti i checkpoint in ordine. Segnala il contromano.
 - Classifica in tempo reale per giri completati e distanza percorsa lungo la pista.
 - Quando tutti gli umani hanno finito, la gara prosegue al massimo 10 s; poi le posizioni restanti seguono l'ordine in pista.

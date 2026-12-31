@@ -2,7 +2,7 @@ import { createRng } from '../core/rng';
 import type { Difficulty } from '../data/difficulty';
 import { DRIVERS, PLAYER_LIVERIES, type DriverDef, type Livery } from '../data/drivers';
 import { INCIDENTS } from '../data/incidents';
-import { CAR_COUNT } from '../data/race';
+import { CAR_COUNT, REFERENCE_LAPS } from '../data/race';
 import type { Controller, Participant, PlannedFault } from '../sim/race';
 import type { Track } from '../sim/track';
 import { createAiDriver } from './driver';
@@ -20,24 +20,25 @@ interface FieldOptions {
   seed: number;
   /** Controllers of the human players (up to 4), who start from the back. */
   humans: readonly Controller[];
+  laps?: number;
   /** Set to false for races without breakdowns. */
   faults?: boolean;
 }
 
-function planFaults(rng: () => number): PlannedFault[] {
+function planFaults(rng: () => number, length: number): PlannedFault[] {
   const between = ([min, max]: readonly [number, number]): number => min + (max - min) * rng();
   const planned: PlannedFault[] = [];
-  if (rng() < INCIDENTS.powerLossChance) {
+  if (rng() < INCIDENTS.powerLossChance * length) {
     planned.push({ kind: 'powerLoss', at: between(INCIDENTS.window), duration: between(INCIDENTS.powerLossTime) });
   }
-  if (rng() < INCIDENTS.retirementChance) {
+  if (rng() < INCIDENTS.retirementChance * length) {
     planned.push({ kind: 'retirement', at: between(INCIDENTS.window), duration: INCIDENTS.retireTime });
   }
   return planned.sort((a, b) => a.at - b.at);
 }
 
 /** Fills the grid: AI drivers in random order, then the humans. */
-export function createField({ track, lines, difficulty, seed, humans, faults = true }: FieldOptions): FieldEntry[] {
+export function createField({ track, lines, difficulty, seed, humans, laps = REFERENCE_LAPS, faults = true }: FieldOptions): FieldEntry[] {
   const rng = createRng(seed);
   const players = PLAYER_LIVERIES.slice(0, humans.length);
   const order = DRIVERS.filter((d) => players.every((p) => p.color !== d.color));
@@ -49,7 +50,7 @@ export function createField({ track, lines, difficulty, seed, humans, faults = t
     createAiDriver({ track, lines, difficulty, personality, seed: Math.floor(rng() * 2 ** 31) });
   const entries: FieldEntry[] = order.slice(0, CAR_COUNT - humans.length).map((driver) => {
     const controller = ai(driver.personality);
-    const planned = faults ? planFaults(rng) : [];
+    const planned = faults ? planFaults(rng, laps / REFERENCE_LAPS) : [];
     return { controller, coolDown: controller, human: false, livery: driver, name: driver.name, faults: planned };
   });
   humans.slice(0, players.length).forEach((controller, i) => {

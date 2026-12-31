@@ -1,5 +1,13 @@
 export const CAR_COUNT = 12;
+/** Short, medium and long race. */
+export const LAP_CHOICES: readonly number[] = [5, 10, 15];
 export const DEFAULT_LAPS = 5;
+/** Quantities given "per race" refer to this length and grow with longer ones. */
+export const REFERENCE_LAPS = 5;
+
+export function boostChargesFor(laps: number, perReference: number): number {
+  return Math.max(1, Math.round((perReference * laps) / REFERENCE_LAPS));
+}
 
 /** Grid, measured back from the start line (u). */
 export const GRID = { firstSlot: 40, spacing: 32, lateral: 26 };

@@ -1,12 +1,11 @@
 import { Container, type Renderer } from 'pixi.js';
 import type { FieldEntry } from '../ai/field';
-import type { DifficultyId } from '../data/difficulty';
 import { t } from '../i18n';
 import { wrapAngle } from '../sim/math';
 import type { Race } from '../sim/race';
 import { CarView } from './carView';
 import { Hud } from './hud';
-import { Banner, createHelp, createResults, type AidsStatus } from './overlays';
+import { Banner, createResults, Help, type HelpStatus } from './overlays';
 import { SkidMarks } from './skidMarks';
 import { Smoke } from './smoke';
 
@@ -29,7 +28,7 @@ export class RaceView {
   private readonly smoke = new Smoke();
   private readonly hud: Hud;
   private readonly banner = new Banner();
-  private readonly help: Container;
+  private readonly help: Help;
   private results: Container | null = null;
   private previous: Pose[];
 
@@ -37,16 +36,15 @@ export class RaceView {
     private readonly race: Race,
     private readonly field: readonly FieldEntry[],
     private readonly player: number,
-    difficulty: DifficultyId,
-    aids: AidsStatus,
+    private readonly status: () => HelpStatus,
     renderer: Renderer,
   ) {
     this.skids = new SkidMarks(renderer);
     this.cars = field.map(({ livery, human }) => new CarView(livery, human));
     this.hud = new Hud(race, field, player);
-    this.help = createHelp(difficulty, aids);
+    this.help = new Help();
     this.previous = this.poses();
-    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.help, this.banner.view);
+    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.help.view, this.banner.view);
   }
 
   /** Call before each simulation step: rendering interpolates from here. */
@@ -78,7 +76,8 @@ export class RaceView {
       this.smoke.update(seconds);
     }
     this.hud.update();
-    this.help.visible = paused || race.phase === 'countdown';
+    this.help.view.visible = paused || race.phase === 'countdown';
+    if (this.help.view.visible) this.help.update(this.status());
     this.banner.show(paused ? t('paused') : this.message());
     if (race.phase === 'over' && !this.results) {
       this.results = this.view.addChild(createResults(race, this.field));

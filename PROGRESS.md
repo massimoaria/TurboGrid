@@ -3,7 +3,7 @@
 **Fase attuale:** 2 (Gara), completata nel codice. **In attesa della prova dell'utente**: non iniziare la fase 3 prima della conferma.
 Fase 1 (Guida) approvata dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, H aiuti alla guida, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
+Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, L numero di giri, H aiuti alla guida, M audio, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
 
 Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
@@ -43,8 +43,16 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
 - La scelta della difficoltà con i tasti 1-5 è provvisoria, fino ai menu della fase 4.
 
+- **Difficoltà approvata dall'utente** (31/12/2026).
+- **Durata:** 5, 10 o 15 giri. Cariche boost e imprevisti crescono in proporzione (riferimento: 5 giri).
+- Difficoltà, giri e aiuti si cambiano solo prima del via, in pausa o a gara finita: un tasto sbagliato non butta via la gara. R invece ricomincia sempre.
+- **Audio anticipato dalla fase 6** su richiesta dell'utente: tutto sintetizzato in `src/audio/`, livelli in `data/audio.ts`, brano in `data/music.ts`. Un tasto per tutto / solo effetti / solo musica / spento; i volumi separati arrivano con la schermata delle opzioni.
+- Le scelte sono salvate in `localStorage` (`storage/settings.ts`), con controllo dei dati.
+
 ## Problemi aperti
 
+- L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Pubblico e semaforo mancano ancora.
+- Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
 - **Chi parte in pole vince troppo spesso fra le IA** (50-60% delle gare sull'Ovale, oltre 80% a Super Pro): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
 - Le zone bagnate e di ghiaia hanno già la fisica ma nessuna pista le usa: arrivano con le piste della fase 4.

@@ -3,7 +3,7 @@ import { AI } from '../data/ai';
 import type { Difficulty } from '../data/difficulty';
 import type { Personality } from '../data/drivers';
 import { INCIDENTS } from '../data/incidents';
-import { DRAFT } from '../data/race';
+import { DRAFT, REFERENCE_LAPS } from '../data/race';
 import { SIM_DT } from '../data/world';
 import type { Command } from '../sim/car';
 import { approach, clamp, mod, wrapAngle, wrapDistance } from '../sim/math';
@@ -186,7 +186,7 @@ export function createAiDriver(options: AiOptions): Controller {
     } else if (rng() < mistakeRate * SIM_DT) {
       const kind = (['late', 'lift', 'wide'] as const)[Math.floor(rng() * 3)] ?? 'lift';
       mistake = { kind, left: 0.5 + 0.5 * rng(), side: rng() > 0.5 ? 1 : -1 };
-    } else if (rng() < (difficulty.offsPerRace / (race.laps * AI.mistakeLapTime)) * SIM_DT) {
+    } else if (rng() < (difficulty.offsPerRace / (REFERENCE_LAPS * AI.mistakeLapTime)) * SIM_DT) {
       // Runs wide, towards the outside of the bend.
       const [min, max] = INCIDENTS.offTime;
       mistake = { kind: 'off', left: min + (max - min) * rng(), side: position.sample.curvature > 0 ? -1 : 1 };

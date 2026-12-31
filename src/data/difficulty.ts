@@ -16,7 +16,7 @@ export interface Difficulty {
   /** Extra loss of pace of the weakest driver of the day, compared with the best (share). */
   spread: number;
   mistakesPerLap: number;
-  /** Times per race a car goes off the track by itself. */
+  /** Times every 5 laps a car goes off the track by itself. */
   offsPerRace: number;
   /** 0..1, combined with the driver's own aggression. */
   aggression: number;

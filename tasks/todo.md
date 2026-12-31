@@ -80,7 +80,7 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 | 3. Più giocatori (fino a 4) | schermata di ingresso: ogni giocatore preme un tasto o un pulsante per scegliere il dispositivo → gara a 2-4 → semaforo → HUD → risultati → pausa | Tasti simultanei non letti dalla tastiera; riconoscere a colpo d'occhio 4 auto umane fra 12 |
 | 4. Contenuti | validatore piste → 8 piste (ponte per ultimo) → 6 auto → difficoltà e aiuti → menu | Far stare piste larghe 110-130 u nello schermo; livelli del ponte |
 | 5. Campionato | punti e spareggi → salvataggi con versione → officina → spesa dell'IA → premiazione | Miglioramenti che rendono impossibile la rimonta |
-| 6. Aspetto e suono | temi → luci → particelle → audio → animazioni | 60 fps con grafica integrata |
+| 6. Aspetto e suono | temi → luci → particelle → rifinitura dell'audio (base già fatta in fase 2) → animazioni | 60 fps con grafica integrata |
 | 7. Rifinitura | bilanciamento → opzioni → accessibilità → README | Obiettivo 8-30% di vittorie per modello |
 
 `npm run sim` nasce in fase 2 anziché in fase 7: serve subito per provare l'IA su molte gare.

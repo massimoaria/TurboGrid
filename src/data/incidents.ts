@@ -1,8 +1,8 @@
 /** Mishaps of the AI cars. Humans never have breakdowns: they make their own mistakes. */
 export const INCIDENTS = {
-  /** Chance per car and race that the engine loses power for a while. */
+  /** Chance per car, every 5 laps, that the engine loses power for a while. */
   powerLossChance: 0.12,
-  /** Chance per car and race of having to retire. */
+  /** Chance per car, every 5 laps, of having to retire. */
   retirementChance: 0.05,
   /** Part of the race in which breakdowns happen (share of the distance). */
   window: [0.12, 0.92],

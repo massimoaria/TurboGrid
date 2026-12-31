@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { createField } from '../src/ai/field';
 import { buildRacingLines } from '../src/ai/racingLine';
 import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from '../src/data/difficulty';
-import { DEFAULT_LAPS } from '../src/data/race';
+import { boostChargesFor, DEFAULT_LAPS } from '../src/data/race';
 import { TRACKS } from '../src/data/tracks';
 import { DEFAULT_TUNING } from '../src/data/tuning';
 import { Race } from '../src/sim/race';
@@ -28,6 +28,8 @@ if (tracks.length === 0 || difficulties.length === 0) {
   process.exit(1);
 }
 
+const laps = Number(values.laps);
+const tuning = { ...DEFAULT_TUNING, boostCharges: boostChargesFor(laps, DEFAULT_TUNING.boostCharges) };
 const rows = ['race_id,seed,track,difficulty,driver,car,grid,finish,best_lap,total_time,collisions,resets'];
 let raceId = 0;
 for (const def of tracks) {
@@ -38,8 +40,8 @@ for (const def of tracks) {
     for (let r = 0; r < Number(values.races); r++) {
       const seed = Number(values.seed) + r;
       raceId++;
-      const field = createField({ track, lines, difficulty: DIFFICULTIES[difficulty as DifficultyId], seed, humans: [] });
-      const race = new Race(track, DEFAULT_TUNING, field, Number(values.laps));
+      const field = createField({ track, lines, difficulty: DIFFICULTIES[difficulty as DifficultyId], seed, humans: [], laps });
+      const race = new Race(track, tuning, field, laps);
       while (race.phase !== 'over') race.step();
       race.standings.forEach((car, place) => {
         const { lap, collisions, resets } = race.world.entrants[car]!;
