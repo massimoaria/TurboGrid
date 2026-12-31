@@ -11,15 +11,20 @@ import { World } from '../src/sim/world';
 import { autopilot } from './autopilot';
 
 const track = buildTrack(SUN_OVAL);
+/** Wall thickness as drawn (u). */
+const WALL = 6;
 
 describe('track', () => {
   it('fits the screen below the HUD, with bends wider than the track', () => {
     for (const s of track.samples) {
-      const reach = s.halfWidth + CURB_WIDTH;
-      expect(Math.min(s.x, WORLD_WIDTH - s.x)).toBeGreaterThan(reach);
-      expect(s.y - HUD_HEIGHT).toBeGreaterThan(reach);
-      expect(WORLD_HEIGHT - s.y).toBeGreaterThan(reach);
-      expect(1 / Math.abs(s.curvature)).toBeGreaterThan(s.halfWidth * 1.5);
+      for (const offset of [-s.wallLeft - WALL, s.wallRight + WALL]) {
+        const [x, y] = [s.x - s.ty * offset, s.y + s.tx * offset];
+        expect(Math.min(x, WORLD_WIDTH - x, y - HUD_HEIGHT, WORLD_HEIGHT - y)).toBeGreaterThanOrEqual(0);
+      }
+      expect(Math.min(s.wallLeft, s.wallRight)).toBeGreaterThan(s.halfWidth + CURB_WIDTH);
+      // The wall on the inside of a bend must not fold over itself.
+      const inner = s.curvature > 0 ? s.wallRight : s.wallLeft;
+      expect(1 / Math.abs(s.curvature)).toBeGreaterThan(inner);
     }
   });
 
@@ -46,14 +51,14 @@ describe('laps', () => {
   };
 
   it('counts complete laps after the first line crossing', () => {
-    const lap = createLapState();
+    const lap = createLapState(20);
     expect(drive(lap, -20, 2010)).toBe(2);
     expect(lap.completed).toBe(2);
     expect(lap.best).toBeCloseTo(1000 * SIM_DT, 1);
   });
 
   it('ignores reversing over the line and skipped sectors', () => {
-    const lap = createLapState();
+    const lap = createLapState(20);
     drive(lap, -20, 50);
     drive(lap, 50, -50);
     drive(lap, -50, 100);
@@ -84,18 +89,6 @@ describe('world', () => {
     };
     expect(simulate(7)).toEqual(simulate(7));
     expect(simulate(7)).not.toEqual(simulate(8));
-  });
-
-  it('keeps cars inside the world at boosted speed', () => {
-    const world = new World(track, DEFAULT_TUNING, 1);
-    const car = world.entrants[0]!.car;
-    for (let i = 0; i < 1800; i++) {
-      world.step([{ throttle: 1, brake: 0, steer: 0, boost: i % 200 === 0 }]);
-      expect(car.x).toBeGreaterThan(0);
-      expect(car.x).toBeLessThan(WORLD_WIDTH);
-      expect(car.y).toBeGreaterThan(HUD_HEIGHT);
-      expect(car.y).toBeLessThan(WORLD_HEIGHT);
-    }
   });
 
   it('lets a simple driver lap in 12-22 s without leaving the track', () => {

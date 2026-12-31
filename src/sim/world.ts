@@ -1,24 +1,32 @@
+import { COLLISION, DRAFT, GRID, RACE } from '../data/race';
 import type { Tuning } from '../data/tuning';
-import { CAR_WIDTH, HUD_HEIGHT, SIM_DT, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { SIM_DT } from '../data/world';
 import { createCar, IDLE, stepCar, type CarState, type Command } from './car';
+import { collideCars, collideWalls } from './collisions';
 import { createLapState, stepLap, type LapState } from './laps';
-import { locate, pointAt, sampleAt, type Track } from './track';
+import { clamp } from './math';
+import { locate, pointAt, sampleAt, type Track, type TrackPosition } from './track';
 
 export type SimEvent =
   | { type: 'boost'; car: number }
-  | { type: 'lap'; car: number; time: number; best: boolean };
+  | { type: 'lap'; car: number; time: number; best: boolean }
+  /** `other` is null for a wall. */
+  | { type: 'collision'; car: number; other: number | null; impact: number }
+  | { type: 'reset'; car: number };
 
 export interface Entrant {
   car: CarState;
   lap: LapState;
+  position: TrackPosition;
+  wrongWay: boolean;
+  collisions: number;
+  resets: number;
+  stuckFor: number;
+  wrongWayFor: number;
+  collisionCooldown: number;
 }
 
-/** Distance of the first car from the start line (u). */
-const GRID_OFFSET = 40;
-const GRID_SPACING = 32;
-const GRID_LATERAL = 26;
-
-/** The whole simulation: same track, tuning and commands always give the same result. */
+/** The physical world: same track, tuning and commands always give the same result. */
 export class World {
   readonly entrants: Entrant[] = [];
 
@@ -27,49 +35,124 @@ export class World {
     readonly tuning: Tuning,
     carCount: number,
   ) {
-    for (let i = 0; i < carCount; i++) {
-      this.entrants.push({ car: this.createOnGrid(i), lap: createLapState() });
-    }
+    for (let slot = 0; slot < carCount; slot++) this.entrants.push(this.createOnGrid(slot));
   }
 
   /** Advances by one fixed step. `commands[i]` drives car `i`. */
   step(commands: readonly Command[]): SimEvent[] {
     const events: SimEvent[] = [];
-    this.entrants.forEach(({ car, lap }, i) => {
+    this.updateDraft();
+    this.entrants.forEach(({ car }, i) => {
+      car.immunity = Math.max(0, car.immunity - SIM_DT);
       if (stepCar(car, commands[i] ?? IDLE, this.tuning, SIM_DT)) {
         events.push({ type: 'boost', car: i });
       }
-      this.containInWorld(car);
-      const position = locate(this.track, car.x, car.y);
-      car.surface = position.surface;
-      if (stepLap(lap, position.progress, this.track.length, SIM_DT) && lap.last !== null) {
-        events.push({ type: 'lap', car: i, time: lap.last, best: lap.last === lap.best });
-      }
+    });
+    this.resolveContacts(events);
+    this.entrants.forEach((entrant, i) => {
+      this.updatePosition(entrant, i, events);
+      this.updateRecovery(entrant, i, commands[i] ?? IDLE, events);
     });
     return events;
   }
 
-  private createOnGrid(slot: number): CarState {
-    const progress = -GRID_OFFSET - slot * GRID_SPACING;
-    const { x, y } = pointAt(this.track, progress, slot % 2 === 0 ? -GRID_LATERAL : GRID_LATERAL);
-    const { tx, ty } = sampleAt(this.track, progress);
-    return createCar(x, y, Math.atan2(ty, tx), this.tuning);
+  private createOnGrid(slot: number): Entrant {
+    const offset = GRID.firstSlot + slot * GRID.spacing;
+    const { x, y } = pointAt(this.track, -offset, slot % 2 === 0 ? -GRID.lateral : GRID.lateral);
+    const { tx, ty } = sampleAt(this.track, -offset);
+    return {
+      car: createCar(x, y, Math.atan2(ty, tx), this.tuning),
+      lap: createLapState(offset),
+      position: locate(this.track, x, y),
+      wrongWay: false,
+      collisions: 0,
+      resets: 0,
+      stuckFor: 0,
+      wrongWayFor: 0,
+      collisionCooldown: 0,
+    };
   }
 
-  /** Provisional barrier at the screen edges, until walls arrive in phase 2. */
-  private containInWorld(car: CarState): void {
-    const margin = CAR_WIDTH;
-    const bounce = -this.tuning.edgeRestitution;
-    const minY = HUD_HEIGHT + margin;
-    if (car.x < margin || car.x > WORLD_WIDTH - margin) {
-      const inward = car.x < margin ? 1 : -1;
-      car.x = inward > 0 ? margin : WORLD_WIDTH - margin;
-      if (car.vx * inward < 0) car.vx *= bounce;
+  private updateDraft(): void {
+    for (const { car } of this.entrants) {
+      const cos = Math.cos(car.heading);
+      const sin = Math.sin(car.heading);
+      let tow = 0;
+      for (const { car: other } of this.entrants) {
+        if (other === car) continue;
+        const dx = other.x - car.x;
+        const dy = other.y - car.y;
+        const gap = dx * cos + dy * sin;
+        const aside = Math.abs(dy * cos - dx * sin);
+        const inTow = gap > DRAFT.minGap && gap < DRAFT.maxGap && aside < DRAFT.halfWidth;
+        const sameWay = Math.cos(other.heading - car.heading) > 0.8;
+        if (inTow && sameWay) tow = Math.max(tow, 1 - gap / DRAFT.maxGap);
+      }
+      // Full effect up to half the range
+      const target = clamp(tow * 2, 0, 1);
+      car.draft += (target - car.draft) * DRAFT.response * SIM_DT;
     }
-    if (car.y < minY || car.y > WORLD_HEIGHT - margin) {
-      const inward = car.y < minY ? 1 : -1;
-      car.y = inward > 0 ? minY : WORLD_HEIGHT - margin;
-      if (car.vy * inward < 0) car.vy *= bounce;
+  }
+
+  private resolveContacts(events: SimEvent[]): void {
+    const { entrants } = this;
+    entrants.forEach((a, i) => {
+      a.collisionCooldown = Math.max(0, a.collisionCooldown - SIM_DT);
+      for (let j = i + 1; j < entrants.length; j++) {
+        const b = entrants[j] as Entrant;
+        const impact = collideCars(a.car, b.car);
+        this.report(i, j, impact, events);
+        this.report(j, i, impact, events);
+      }
+    });
+    // Walls come last: whatever the cars do to each other, nobody ends up outside.
+    entrants.forEach((entrant, i) => {
+      this.report(i, null, collideWalls(entrant.car, this.track), events);
+    });
+  }
+
+  private report(car: number, other: number | null, impact: number, events: SimEvent[]): void {
+    const entrant = this.entrants[car] as Entrant;
+    if (impact < COLLISION.minImpact || entrant.collisionCooldown > 0) return;
+    entrant.collisionCooldown = COLLISION.eventCooldown;
+    entrant.collisions++;
+    events.push({ type: 'collision', car, other, impact });
+  }
+
+  private updatePosition(entrant: Entrant, i: number, events: SimEvent[]): void {
+    const { car, lap } = entrant;
+    entrant.position = locate(this.track, car.x, car.y);
+    const { progress, surface, sample } = entrant.position;
+    car.surface = surface;
+    if (stepLap(lap, progress, this.track.length, SIM_DT) && lap.last !== null) {
+      events.push({ type: 'lap', car: i, time: lap.last, best: lap.last === lap.best });
     }
+    const alongTrack = car.vx * sample.tx + car.vy * sample.ty;
+    entrant.wrongWayFor = alongTrack < -RACE.wrongWaySpeed ? entrant.wrongWayFor + SIM_DT : 0;
+    entrant.wrongWay = entrant.wrongWayFor > RACE.wrongWayTime;
+  }
+
+  /** Puts a car that cannot get going back in the middle of the track. */
+  private updateRecovery(entrant: Entrant, i: number, cmd: Command, events: SimEvent[]): void {
+    const { car } = entrant;
+    const trying = cmd.throttle > 0.1 || cmd.brake > 0.1;
+    const slow = Math.hypot(car.vx, car.vy) < RACE.stuckSpeed;
+    entrant.stuckFor = trying && slow ? entrant.stuckFor + SIM_DT : 0;
+    if (entrant.stuckFor < RACE.stuckTime) return;
+
+    const { sample } = entrant.position;
+    Object.assign(car, {
+      x: sample.x,
+      y: sample.y,
+      heading: Math.atan2(sample.ty, sample.tx),
+      vx: 0,
+      vy: 0,
+      yawRate: 0,
+      steer: 0,
+      immunity: RACE.resetImmunity,
+    });
+    entrant.stuckFor = 0;
+    entrant.resets++;
+    events.push({ type: 'reset', car: i });
   }
 }

@@ -15,3 +15,8 @@ export function approach(value: number, target: number, maxDelta: number): numbe
 export function mod(value: number, length: number): number {
   return ((value % length) + length) % length;
 }
+
+/** Signed shortest difference on a loop of the given length, in [-length/2, length/2). */
+export function wrapDistance(value: number, length: number): number {
+  return mod(value + length / 2, length) - length / 2;
+}

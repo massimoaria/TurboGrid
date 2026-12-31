@@ -1,0 +1,47 @@
+export const CAR_COUNT = 12;
+export const DEFAULT_LAPS = 5;
+
+/** Grid, measured back from the start line (u). */
+export const GRID = { firstSlot: 40, spacing: 32, lateral: 26 };
+
+export const RACE = {
+  countdown: 3,
+  /** Once every human has finished, the others have this long (s). */
+  finishWindow: 10,
+  /** Safety limit per lap for races without humans (s). */
+  maxLapTime: 60,
+  /** A car trying to move but slower than `stuckSpeed` for this long is put back on track. */
+  stuckTime: 3,
+  stuckSpeed: 20,
+  resetImmunity: 1.5,
+  /** Driving backwards faster than this for `wrongWayTime` triggers the warning. */
+  wrongWaySpeed: 40,
+  wrongWayTime: 0.7,
+};
+
+export const DRAFT = {
+  /** Extra top speed with a full tow. */
+  topSpeed: 0.04,
+  minGap: 25,
+  maxGap: 260,
+  halfWidth: 15,
+  /** How fast the tow builds up and fades (1/s). */
+  response: 3,
+};
+
+/** Cars are approximated by three circles along their axis. */
+export const COLLISION = {
+  circleRadius: 9,
+  circleOffsets: [11, 0, -11],
+  carRestitution: 0.3,
+  /** Rotation given by an off-centre hit (rad per u of lever × u/s of impact). */
+  carSpin: 0.0009,
+  wallRestitution: 0.25,
+  /** Speed lost along the wall per unit of impact speed: grazing is cheap, head-on is not. */
+  wallFriction: 0.35,
+  wallSpin: 0.0012,
+  /** Softest contact reported as a collision (u/s). */
+  minImpact: 25,
+  /** Pause between two reported collisions of the same car (s). */
+  eventCooldown: 0.4,
+};

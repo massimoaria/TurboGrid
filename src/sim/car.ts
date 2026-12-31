@@ -1,4 +1,5 @@
 import { SURFACES, type Surface } from '../data/surfaces';
+import { DRAFT } from '../data/race';
 import type { Tuning } from '../data/tuning';
 import { approach, clamp, wrapAngle } from './math';
 
@@ -33,6 +34,10 @@ export interface CarState {
   boostCharges: number;
   /** Boost button state in the previous step: one press uses one charge. */
   boostHeld: boolean;
+  /** Tow from the car ahead, 0..1. */
+  draft: number;
+  /** Seconds left without car-to-car contacts, after being put back on track. */
+  immunity: number;
 }
 
 /** Slip angle beyond which self-alignment stops growing (rad). */
@@ -55,11 +60,13 @@ export function createCar(x: number, y: number, heading: number, tuning: Tuning)
     boostLeft: 0,
     boostCharges: tuning.boostCharges,
     boostHeld: false,
+    draft: 0,
+    immunity: 0,
   };
 }
 
 /** Highest rotation speed at full lock for a given forward speed (rad/s, signed in reverse). */
-function fullLockYaw(speed: number, grip: number, braking: boolean, t: Tuning): number {
+export function fullLockYaw(speed: number, grip: number, braking: boolean, t: Tuning): number {
   const lowSpeed = speed / t.minTurnRadius;
   // The square root keeps some steering authority on slippery ground, where the car slides wide.
   const demand = t.lateralGrip * Math.sqrt(grip) * t.steerOverGrip * (braking ? t.brakeTurnIn : 1);
@@ -110,7 +117,11 @@ export function stepCar(car: CarState, cmd: Command, t: Tuning, dt: number): boo
   car.slide = Math.abs(lateral);
 
   // Engine, brakes, drag
-  const topSpeed = t.topSpeed * surface.topSpeed * (boosting ? t.boostTopSpeed : 1);
+  const topSpeed =
+    t.topSpeed *
+    surface.topSpeed *
+    (boosting ? t.boostTopSpeed : 1) *
+    (1 + DRAFT.topSpeed * car.draft);
   if (brake > 0) {
     if (forward > 0) forward = Math.max(0, forward - t.braking * surface.grip * brake * dt);
     else if (throttle === 0) {

@@ -1,0 +1,6 @@
+{
+  // Command line tools: the simulation plus Node, still without DOM types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
+  "include": ["scripts"]
+}

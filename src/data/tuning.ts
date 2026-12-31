@@ -37,9 +37,6 @@ export interface Tuning {
   /** Boost duration (s). */
   boostDuration: number;
   boostCharges: number;
-
-  /** Speed kept when bouncing off the edge of the world. */
-  edgeRestitution: number;
 }
 
 export const DEFAULT_TUNING: Readonly<Tuning> = {
@@ -64,6 +61,4 @@ export const DEFAULT_TUNING: Readonly<Tuning> = {
   boostAcceleration: 1.6,
   boostDuration: 2,
   boostCharges: 3,
-
-  edgeRestitution: 0.3,
 };

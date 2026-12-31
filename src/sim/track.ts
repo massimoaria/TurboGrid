@@ -17,12 +17,17 @@ export interface TrackSample {
   tx: number;
   ty: number;
   halfWidth: number;
+  /** Distance of the walls from the centreline. */
+  wallLeft: number;
+  wallRight: number;
   /** Signed curvature (1/u), positive for right-hand bends. */
   curvature: number;
   curb: boolean;
 }
 
 export interface TrackPosition {
+  /** Nearest centreline sample. */
+  sample: TrackSample;
   /** Distance along the centreline from the start line, in [0, length). */
   progress: number;
   /** Signed distance from the centreline, positive on the right. */
@@ -116,6 +121,8 @@ export function buildTrack(def: TrackDef): Track {
       tx: Math.cos(heading),
       ty: Math.sin(heading),
       halfWidth: p.width / 2,
+      wallLeft: p.width / 2 + def.runoff.left,
+      wallRight: p.width / 2 + def.runoff.right,
       curvature,
       curb: Math.abs(curvature) > 1 / CURB_MAX_RADIUS,
     };
@@ -163,5 +170,5 @@ export function locate(track: Track, x: number, y: number): TrackPosition {
       : s.curb && distance <= s.halfWidth + CURB_WIDTH
         ? 'curb'
         : 'grass';
-  return { progress, lateral, surface };
+  return { sample: s, progress, lateral, surface };
 }
