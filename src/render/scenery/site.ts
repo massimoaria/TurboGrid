@@ -1,6 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { HUD_HEIGHT, WALL_THICKNESS, WORLD_HEIGHT, WORLD_WIDTH } from '../../data/world';
 import type { Track } from '../../sim/track';
+import { Life } from './life';
 
 const CELL = 8;
 const COLS = WORLD_WIDTH / CELL;
@@ -25,6 +26,8 @@ export class Site {
   readonly props = new Graphics();
   /** Lights, added to what is below. */
   readonly glow = new Graphics();
+  /** What moves; everything else is drawn once. */
+  readonly life = new Life();
   private readonly cells = new Uint8Array(COLS * ROWS);
 
   constructor(track: Track, readonly rng: Rng) {

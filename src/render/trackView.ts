@@ -222,6 +222,11 @@ export interface TrackView {
   ground: Container;
   /** Drawn above the cars that pass below it. */
   bridge: Container | null;
+  /** Above all the cars: clouds, birds, snow. */
+  sky: Container;
+  /** Moves what is alive around the track. */
+  update(seconds: number): void;
+  destroy(): void;
 }
 
 /** Static background, and the bridge if the track has one. */
@@ -239,9 +244,9 @@ export function createTrackView(track: Track): TrackView {
     site.ground.poly(band(loop.slice(i, i + 5), (s) => -s.wallLeft - verge(s), (s) => s.wallRight + verge(s))).fill(theme.apron);
   }
   site.shadow.alpha = SHADOW_ALPHA;
-  site.shadow.filters = [new BlurFilter({ strength: 2, quality: 3 })];
+  site.shadow.filters = [new BlurFilter({ strength: 2, quality: 3, clipToViewport: false })];
   site.glow.blendMode = 'add';
-  site.glow.filters = [new BlurFilter({ strength: 9, quality: 4 })];
+  site.glow.filters = [new BlurFilter({ strength: 9, quality: 4, clipToViewport: false })];
 
   const g = new Graphics();
   const [deck] = runs(track.samples, (s) => s.level > 0);
@@ -254,12 +259,27 @@ export function createTrackView(track: Track): TrackView {
   drawStartLine(g, track);
   if (theme.lamps) drawLamps(g, track.samples, theme.lamps);
   const ground = bake(site.ground, site.shadow, site.props, site.glow, g);
-  if (!deck) return { ground, bridge: null };
+  const view = (bridge: Container | null): TrackView => {
+    const { life } = site;
+    life.fillSky(track.theme);
+    const whole = new Container();
+    whole.addChild(ground, life.ground);
+    return {
+      ground: whole,
+      bridge,
+      sky: life.sky,
+      update: (seconds) => life.update(seconds),
+      destroy: () => {
+        for (const part of [whole, bridge, life.sky]) part?.destroy({ children: true });
+      },
+    };
+  };
+  if (!deck) return view(null);
 
   const b = new Graphics();
   // The shadow is widest in the middle, where the bridge is highest.
   const height = (s: TrackSample): number => 16 * Math.sin((Math.PI * deck.indexOf(s)) / (deck.length - 1));
   b.poly(band(deck, (s) => -s.wallLeft, (s) => s.wallRight + WALL_THICKNESS + height(s))).fill({ color: SHADOW, alpha: 0.35 });
   drawRoad(b, deck, theme, rng);
-  return { ground, bridge: bake(b) };
+  return view(bake(b));
 }

@@ -17,12 +17,13 @@ export interface Screen {
 }
 
 /** Dark veil over the track, title and key hints. */
-export function createPage(title: string, hint = t('menuHint')): Container {
+/** `veil` is how much the track behind is darkened. */
+export function createPage(title: string, hint = t('menuHint'), veil = 0.86): Container {
   const page = new Container();
   const heading = centred(title, 92, 60);
   heading.style.fontWeight = '800';
   page.addChild(
-    new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill({ color: 0x101116, alpha: 0.86 }),
+    new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill({ color: 0x101116, alpha: veil }),
     heading,
     centred(hint, 1035, 21, COLOR.muted),
   );

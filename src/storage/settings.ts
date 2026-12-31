@@ -32,6 +32,10 @@ export interface Settings {
   effects: number;
   engine: EngineId;
   impact: ImpactId;
+  /** The screen shakes when a player's car is hit. */
+  shake: boolean;
+  /** Moving surroundings and all the particles; off for slower computers. */
+  fullDetail: boolean;
   language: Language;
 }
 
@@ -94,6 +98,8 @@ export function loadSettings(store: Store): Settings {
     effects: volume(saved.effects, saved.audio === 'music' || saved.audio === 'off'),
     engine: pick(ENGINE_IDS, saved.engine, 'v6'),
     impact: pick(IMPACT_IDS, saved.impact, 'metal'),
+    shake: pick([true, false], saved.shake, true),
+    fullDetail: pick([true, false], saved.fullDetail, true),
     language: pick(LANGUAGES, saved.language, 'it'),
   };
 }

@@ -26,7 +26,7 @@ const recordText = ({ name, car, difficulty }: LapRecord): string =>
   [name, t(car), t(difficulty)].filter(Boolean).join(', ');
 
 export function createTitleScreen(go: { race: () => void; championship: () => void; load: (() => void) | null; records: () => void; options: () => void }): Screen {
-  const view = createPage('');
+  const view = createPage('', undefined, 0.6);
   const title = centred(t('title'), 260, 150, COLOR.accent);
   title.style.fontWeight = '900';
   title.style.fontStyle = 'italic';
@@ -88,7 +88,7 @@ export function createSetupScreen(
   records: Records,
   go: { next: () => void; back: () => void; trackChanged: () => void },
 ): Screen {
-  const view = createPage(t('raceSetup'));
+  const view = createPage(t('raceSetup'), undefined, 0.68);
   const ids = TRACKS.map((track) => track.id);
   const list = new MenuList(
     [
@@ -154,7 +154,7 @@ export function createRecordsScreen(tracks: ReadonlyMap<string, Track>, records:
 
 export function createOptionsScreen(
   settings: Settings,
-  changed: { audio: () => void; engine: () => void; impact: () => void; language: () => void },
+  changed: { audio: () => void; engine: () => void; impact: () => void; detail: () => void; language: () => void },
   back: () => void,
 ): Screen {
   const view = createPage(t('options'));
@@ -189,6 +189,19 @@ export function createOptionsScreen(
         confirm: changed.impact,
       },
       {
+        label: t('shake'),
+        value: () => t(settings.shake ? 'on' : 'off'),
+        change: () => (settings.shake = !settings.shake),
+      },
+      {
+        label: t('detail'),
+        value: () => t(settings.fullDetail ? 'detailFull' : 'detailLight'),
+        change: () => {
+          settings.fullDetail = !settings.fullDetail;
+          changed.detail();
+        },
+      },
+      {
         label: t('language'),
         value: () => t('languageName'),
         change: (step) => {
@@ -200,7 +213,7 @@ export function createOptionsScreen(
     ],
     900,
   );
-  list.view.position.set(CENTRE - 450, 270);
+  list.view.position.set(CENTRE - 450, 200);
   view.addChild(list.view);
   return {
     view,

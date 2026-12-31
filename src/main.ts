@@ -1,4 +1,4 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, Graphics } from 'pixi.js';
 import { withAssist } from './ai/assist';
 import { createField, type HumanEntry } from './ai/field';
 import { buildRacingLines, type RacingLine } from './ai/racingLine';
@@ -15,6 +15,7 @@ import { setLanguage } from './i18n';
 import { anyCommand, deviceCommand, onMenuKeys, padIndex, padMenuAction } from './input/controls';
 import { Gamepads, type PadAction } from './input/gamepad';
 import { Keyboard } from './input/keyboard';
+import { Demo } from './render/demo';
 import { RaceView } from './render/raceView';
 import { createTrackView, type TrackView } from './render/trackView';
 import type { Command } from './sim/car';
@@ -55,14 +56,19 @@ async function start(): Promise<void> {
 
   const scene = new Container();
   app.stage.addChild(scene);
+  /** Covers a change of screen, then clears. */
+  const curtain = new Graphics().rect(-WORLD_WIDTH, -WORLD_HEIGHT, WORLD_WIDTH * 3, WORLD_HEIGHT * 3).fill(0x0b0c10);
+  app.stage.addChild(curtain);
   // The whole world is always visible: scale to fit, keeping 16:9.
-  const fit = (): void => {
+  const fit = (shift = { x: 0, y: 0 }): void => {
     const { width, height } = app.screen;
     const scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
-    scene.scale.set(scale);
-    scene.position.set((width - WORLD_WIDTH * scale) / 2, (height - WORLD_HEIGHT * scale) / 2);
+    for (const node of [scene, curtain]) {
+      node.scale.set(scale);
+      node.position.set((width - WORLD_WIDTH * scale) / 2 + shift.x * scale, (height - WORLD_HEIGHT * scale) / 2 + shift.y * scale);
+    }
   };
-  app.renderer.on('resize', fit);
+  app.renderer.on('resize', () => fit());
   fit();
 
   let paused = false;
@@ -75,6 +81,8 @@ async function start(): Promise<void> {
   let inGarage = false;
   /** The chosen track, drawn behind races and menus. */
   let scenery: { id: string; view: TrackView } | null = null;
+  /** The race going on behind the main menus. */
+  let demo: Demo | null = null;
   /** Player (from 0) whose controller went missing during the race. */
   let lost: number | null = null;
 
@@ -84,23 +92,45 @@ async function start(): Promise<void> {
   function showTrack(): TrackView {
     const id = championship ? nextTrack(championship) : settings.track;
     if (scenery?.id === id) return scenery.view;
-    scenery?.view.ground.destroy({ children: true });
-    scenery?.view.bridge?.destroy({ children: true });
+    stopDemo();
+    scenery?.view.destroy();
     const view = createTrackView(tracks.get(id) as Track);
     scenery = { id, view };
     scene.addChildAt(view.ground, 0);
     return view;
   }
 
+  const linesOf = (track: Track): RacingLine[] => {
+    const lines = racingLines.get(track.id) ?? buildRacingLines(track);
+    racingLines.set(track.id, lines);
+    return lines;
+  };
+  function stopDemo(): void {
+    demo?.destroy();
+    demo = null;
+  }
+  function startDemo(): void {
+    const view = showTrack();
+    if (demo || !settings.fullDetail) return;
+    const track = tracks.get(settings.track) as Track;
+    demo = new Demo(track, linesOf(track), view, app.renderer, true);
+    scene.addChildAt(demo.view, 1);
+  }
+
   /** Screens are built when opened: they always show the current language and data. */
-  function open(create: () => Screen): void {
+  function open(create: () => Screen, withDemo = false): void {
     current?.view.destroy();
     current = null;
     paused = false;
     lost = null;
     inGarage = false;
     screen?.view.destroy({ children: true });
-    showTrack();
+    curtain.alpha = 1;
+    if (withDemo) startDemo();
+    else {
+      stopDemo();
+      showTrack();
+    }
     screen = create();
     scene.addChild(screen.view);
   }
@@ -114,11 +144,12 @@ async function start(): Promise<void> {
         records: openRecords,
         options: openOptions,
       }),
+      true,
     );
   };
   const openRecords = (): void => open(() => createRecordsScreen(tracks, records, openTitle));
   const openSetup = (): void =>
-    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: showTrack }));
+    open(() => createSetupScreen(settings, tracks, records, { next: openGarage, back: openTitle, trackChanged: startDemo }), true);
   const garage = (start: () => void, back: () => void): void => {
     open(() => createGarageScreen(lobby, settings, (index) => gamepads.name(index), { start, back }));
     inGarage = true;
@@ -202,6 +233,7 @@ async function start(): Promise<void> {
           audio: () => audio.setVolumes(settings),
           engine: () => audio.setEngine(settings.engine),
           impact: () => audio.setImpact(settings.impact),
+          detail: () => undefined,
           language: () => {
             setLanguage(settings.language);
             openOptions();
@@ -216,11 +248,12 @@ async function start(): Promise<void> {
     current?.view.destroy();
     screen?.view.destroy({ children: true });
     screen = null;
-    const { bridge } = showTrack();
+    stopDemo();
+    curtain.alpha = 1;
+    const ground = showTrack();
     const { laps, difficulty: level } = championship ?? settings;
     const track = tracks.get(championship ? nextTrack(championship) : settings.track) as Track;
-    const lines = racingLines.get(track.id) ?? buildRacingLines(track);
-    racingLines.set(track.id, lines);
+    const lines = linesOf(track);
     const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
     const difficulty = DIFFICULTIES[level];
     tuning.boostCharges = boostChargesFor(laps, DEFAULT_TUNING.boostCharges);
@@ -238,7 +271,7 @@ async function start(): Promise<void> {
     const extraHold = Math.random() * START.extraHold;
     const field = createField({ track, lines, difficulty, laps, seed, humans, ...(championship && { grid: gridOf(championship) }) });
     const race = new Race(track, tuning, field, laps, extraHold);
-    current = { race, view: new RaceView(race, field, settings, app.renderer, bridge, championship && pointsFor) };
+    current = { race, view: new RaceView(race, field, settings, app.renderer, ground, championship && pointsFor) };
     scene.addChild(current.view.view);
     overFor = 0;
     paused = false;
@@ -247,6 +280,7 @@ async function start(): Promise<void> {
 
   function onRaceEvent(event: RaceEvent, { race, view }: { race: Race; view: RaceView }): void {
     audio.onEvent(event, race);
+    view.onEvent(event);
     if (event.type === 'over' && championship) finishRound(championship, race);
     if (event.type !== 'lap' || !event.best) return;
     const slot = race.players.indexOf(event.car);
@@ -272,6 +306,7 @@ async function start(): Promise<void> {
       return;
     }
     if (!screen) return;
+    audio.onMenu(action);
     screen.press(device, action);
     save();
   }
@@ -370,8 +405,13 @@ async function start(): Promise<void> {
       if (!paused) alpha = stepper.advance(seconds);
       if (current.race.phase === 'over') overFor += seconds;
       current.view.update(alpha, paused, seconds, lost === null ? null : lost + 1);
+      fit(settings.shake && !paused ? current.view.shake : undefined);
     }
+    demo?.update(seconds);
+    if (scenery && settings.fullDetail && !paused) scenery.view.update(seconds);
     screen?.update?.();
+    curtain.alpha = Math.max(0, curtain.alpha - seconds / 0.3);
+    curtain.visible = curtain.alpha > 0;
     audio.update(current?.race ?? null, paused);
   });
 

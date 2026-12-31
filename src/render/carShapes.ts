@@ -1,5 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { CarId } from '../data/cars';
+import { shade } from './scenery/draw';
 
 /** Outline of each model, nose towards +x, within 40 × 18 u. Only the upper half: it is mirrored. */
 interface Shape {
@@ -76,7 +77,16 @@ export function drawShell(g: Graphics, model: CarId, color: number, accent: numb
     front.x + front.length, 0, front.x + front.length - front.sweep, front.half, front.x - front.sweep, front.half,
   ]).fill(accent);
   g.roundRect(rear.x, -rear.half, rear.length, rear.half * 2, 1.2).fill(accent);
-  g.poly(outline).fill(color);
+  // End plates and flap lines
+  for (const side of [-1, 1]) g.rect(rear.x - 0.6, side * rear.half - 0.7, rear.length + 1.2, 1.4).fill(DARK);
+  g.rect(rear.x + rear.length * 0.5, -rear.half + 1, 0.7, rear.half * 2 - 2).fill({ color: 0x000000, alpha: 0.35 });
+  // Rounded body: darker at the edges, lighter along the spine
+  g.poly(outline).fill(shade(color, -0.36));
+  for (const [k, tone] of [[0.84, -0.08], [0.6, 0.08], [0.3, 0.26]] as const) {
+    g.poly([...body.flatMap(([x, w]) => [x * 0.985, -w * k]), ...[...body].reverse().flatMap(([x, w]) => [x * 0.985, w * k])]).fill(shade(color, tone));
+  }
+  // Air intakes in the sidepods
+  for (const side of [-1, 1]) g.ellipse(cockpit + 3.4, side * 3.7, 1.5, 0.9).fill({ color: 0x000000, alpha: 0.4 });
 
   const detail = { color: accent, alpha: 0.9 };
   if (stripe === 'line') g.poly([-16, -0.9, 18, -0.6, 18, 0.6, -16, 0.9]).fill(detail);
@@ -86,6 +96,6 @@ export function drawShell(g: Graphics, model: CarId, color: number, accent: numb
   if (stripe === 'fin') g.poly([-19, -1, 0, -1.6, 0, 1.6, -19, 1]).fill(detail).poly([9, -5, 12, -4.2, 12, 4.2, 9, 5]).fill(detail);
 
   // Cockpit, helmet, halo
-  g.ellipse(cockpit, 0, 5, 2.7).fill(DARK).circle(cockpit - 1, 0, 2.2).fill(0xffe14d);
+  g.ellipse(cockpit, 0, 5, 2.7).fill(DARK).circle(cockpit - 1, 0, 2.3).fill(0xffe14d).circle(cockpit - 1.5, -0.6, 0.9).fill(0xfff6c2).rect(cockpit + 0.2, -1.4, 0.9, 2.8).fill(0x22252c);
   g.ellipse(cockpit + 0.6, 0, 4.4, 2.9).stroke({ color: DARK, width: 0.8 });
 }

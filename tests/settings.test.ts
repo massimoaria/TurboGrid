@@ -18,7 +18,7 @@ describe('settings', () => {
     const store = memory();
     const settings: Settings = {
       ...loadSettings(memory()),
-      track: 'volcano', difficulty: 'pro', laps: 15, music: 0, effects: 10, engine: 'v10', language: 'en',
+      track: 'volcano', difficulty: 'pro', laps: 15, music: 0, effects: 10, engine: 'v10', shake: false, fullDetail: false, language: 'en',
     };
     settings.players[2] = { name: 'ZOË', car: 'toro', color: 7, aids: false };
     saveSettings(store, settings);

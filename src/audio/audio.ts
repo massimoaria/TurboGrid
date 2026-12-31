@@ -1,4 +1,5 @@
 import { AUDIO } from '../data/audio';
+import type { MenuAction } from '../core/lobby';
 import type { EngineId } from '../data/engines';
 import type { ImpactId } from '../data/impacts';
 import { MAX_PLAYERS } from '../data/drivers';
@@ -7,6 +8,7 @@ import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
 import type { Settings } from '../storage/settings';
+import { Crowd } from './crowd';
 import { ImpactPlayer, impactStrength, TyreVoice } from './contactSounds';
 import { EngineVoice } from './engineSound';
 import { Music } from './music';
@@ -33,7 +35,10 @@ export class GameAudio {
   private readonly others: { engine: EngineVoice; tyres: TyreVoice }[];
   /** Open in the menus too, where the race effects are silent. */
   private readonly preview: GainNode;
+  private readonly crowd: Crowd;
   private lastLights = 0;
+  /** Places of the players in the last frame: gaining one makes the public cheer. */
+  private lastPlaces: number[] = [];
   private second: ReturnType<typeof setTimeout> | undefined;
   private lastHit = { pair: '', time: -1 };
 
@@ -50,6 +55,7 @@ export class GameAudio {
 
     this.noise = createNoise(context);
     this.impacts = new ImpactPlayer(context, this.effects, impact);
+    this.crowd = new Crowd(context, this.effects, this.noise);
     this.music = new Music(context, this.musicBus);
     const voices = (count: number): { engine: EngineVoice; tyres: TyreVoice }[] =>
       Array.from({ length: count }, () => ({
@@ -94,13 +100,35 @@ export class GameAudio {
     if (music > 0) this.music.schedule();
     if (quiet) return;
     this.updateCars(race);
+    this.updateCrowd(race);
     if (race.lights > this.lastLights) this.tone(440, 0.16, 0.25);
     this.lastLights = race.lights;
   }
 
+  /** A click for each choice in the menus. */
+  onMenu(action: MenuAction): void {
+    this.preview.gain.value = AUDIO.effects * (this.volumes.effects / 8) ** 2;
+    if (action === 'confirm') [660, 990].forEach((f, i) => this.tone(f, 0.07, AUDIO.menu, i * 0.055, this.preview));
+    else this.tone(action === 'back' ? 330 : 520, 0.045, AUDIO.menu * 0.7, 0, this.preview);
+  }
+
+  private updateCrowd(race: Race): void {
+    const places = race.players.map((p) => race.standings.indexOf(p));
+    if (race.phase === 'racing' && race.time > 4) {
+      const gained = places.some((place, i) => place < (this.lastPlaces[i] ?? place) && race.finishTimes[race.players[i] ?? -1] === null);
+      if (gained) this.crowd.cheer(places.some((place) => place === 0) ? 0.6 : 0.32);
+    }
+    this.lastPlaces = places;
+    const progress = Math.max(0, ...race.players.map((p) => race.world.entrants[p]?.lap.completed ?? 0)) / race.laps;
+    this.crowd.update(race.phase === 'racing' ? Math.min(1, 0.3 + 0.7 * progress) : 0.7);
+  }
+
   /** Call for each event of the simulation. */
   onEvent(event: RaceEvent, race: Race): void {
-    if (event.type === 'go') this.tone(880, 0.55, 0.3);
+    if (event.type === 'go') {
+      this.tone(880, 0.55, 0.3);
+      this.crowd.cheer(0.7);
+    }
     if (!('car' in event)) return;
     const car = race.world.entrants[event.car]?.car;
     if (!car) return;
@@ -111,6 +139,7 @@ export class GameAudio {
     if (event.type === 'fault') this.burst({ from: 500, to: 80, length: 0.5, level: 0.4, pan });
     if (event.type === 'jumpStart') this.tone(196, 0.4, 0.35);
     if (own && event.type === 'lap' && event.best) this.tone(1320, 0.12, 0.12);
+    if (own && event.type === 'finish') this.crowd.cheer(race.standings.indexOf(event.car) < 3 ? 1 : 0.6);
     if (own && event.type === 'finish') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 0.22, i * 0.12));
   }
 
@@ -178,13 +207,13 @@ export class GameAudio {
     });
   }
 
-  private tone(frequency: number, length: number, level: number, delay = 0): void {
+  private tone(frequency: number, length: number, level: number, delay = 0, output: AudioNode = this.effects): void {
     const start = this.context.currentTime + delay;
     const osc = new OscillatorNode(this.context, { type: 'triangle', frequency });
     const gain = new GainNode(this.context, { gain: level });
     gain.gain.setValueAtTime(level, start);
     gain.gain.setTargetAtTime(0, start + length * 0.6, length * 0.15);
-    osc.connect(gain).connect(this.effects);
+    osc.connect(gain).connect(output);
     osc.start(start);
     osc.stop(start + length * 1.6);
   }

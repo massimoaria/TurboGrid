@@ -28,7 +28,8 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Fascia HUD in alto di 64 u; le piste stanno sotto.
 - Fuori pista vale la superficie "erba" anche nel deserto, dove è disegnata come sabbia.
 - Giro diviso in 8 checkpoint da passare in ordine: i tagli non contano.
-- App desktop per Windows x64 e macOS ARM: richiesta dall'utente per dopo la fase 7.
+- App desktop per Windows x64 e macOS ARM: è l'obiettivo finale dell'utente, dopo la fase 7.
+- **Gioco in rete locale** (domanda dell'utente, da progettare con l'app desktop): più PC, uno ospita. L'app può contenere il programma che ospita. La simulazione deterministica permette di scambiare solo i comandi; va verificato che Mac e Windows diano gli stessi risultati numerici.
 
 - Boost di 2 s invece di 1,2: chiesto dall'utente dopo la prima prova.
 - La tastiera dimentica i tasti premuti quando la finestra perde il focus, la scheda si nasconde o si preme R.

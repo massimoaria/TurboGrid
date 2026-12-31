@@ -1,3 +1,4 @@
+import { Container, Graphics } from 'pixi.js';
 import { between, boxShadow, discShadow, Pen, pick, shade } from './draw';
 import type { Site } from './site';
 
@@ -48,7 +49,7 @@ export function tower(site: Site, x: number, y: number, w: number, h: number, he
     // Sign lying on the roof edge
     pen.rect(0, h / 2 - 13, w * 0.66, 9, 0x10121d);
     for (let lx = -w * 0.27; lx <= w * 0.27; lx += 6) pen.rect(lx, h / 2 - 13, 3.6, 5, pick([neon, 0xffffff], rng));
-    glow.rect(x - w * 0.36, y + h / 2 - 20, w * 0.72, 15).fill({ color: neon, alpha: 0.3 });
+    site.life.pulse(x, y + h / 2 - 13, w * 1.5, 52, neon, 0.7, true);
   }
   if (kind >= 0.22) {
     for (const [dx, dy] of [[-0.22, -0.22], [0.18, -0.2], [-0.2, 0.08]] as const) {
@@ -72,19 +73,32 @@ export function stand(site: Site, x: number, y: number, w: number, angle: number
   const pen = new Pen(site.props, x, y, angle);
   const front = depth / 2;
   pen.rect(0, 0, w, depth, 0x6d7280);
+  const seats: { x: number; y: number; color: number }[] = [];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   for (let row = 0; row < rows; row++) {
     const ly = front - 7 - row * 7;
     pen.rect(0, ly, w - 6, 6, row % 2 === 0 ? 0xaeb3bf : 0x9a9fac);
     for (let lx = -w / 2 + 7; lx < w / 2 - 5; lx += 5.4) {
       // Stairs between the sectors, and a few empty seats
       if (Math.abs(((lx + w) % 58) - 29) < 3 || rng() > 0.88) continue;
-      pen.circle(lx, ly, 2.2, pick(CROWD, rng)).circle(lx, ly - 0.8, 1.1, pick([0xf1c9a5, 0xb98058, 0x5e4030], rng));
+      const color = pick(CROWD, rng);
+      // One in four moves, and is drawn apart
+      if (rng() < 0.25) {
+        seats.push({ x: x + lx * cos - ly * sin, y: y + lx * sin + ly * cos, color });
+        continue;
+      }
+      pen.circle(lx, ly, 2.2, color).circle(lx, ly - 0.8, 1.1, pick([0xf1c9a5, 0xb98058, 0x5e4030], rng));
     }
   }
   // Roof over the back rows, in coloured panels
   const panel = w / Math.round(w / 24);
   for (let i = 0; i * panel < w - 1; i++) pen.rect(-w / 2 + (i + 0.5) * panel, -front + 9, panel, 18, i % 2 === 0 ? roof : 0xf3f1ea);
   pen.rect(0, -front + 17, w, 2, 0x000000, 0.22).rect(0, front - 1.5, w, 3, 0x3b3f49);
+  site.life.crowd(seats, angle);
+  for (let i = 0; i <= 3; i++) {
+    const [lx, ly] = [(i / 3 - 0.5) * (w - 12), -front + 6];
+    site.life.flag(x + lx * cos - ly * sin, y + lx * sin + ly * cos, i % 2 === 0 ? roof : 0xffffff);
+  }
   return true;
 }
 
@@ -132,8 +146,17 @@ export function crane(site: Site, x: number, y: number, angle: number): void {
   pen.rect(-34, 0, 12, 13, 0xe5e7ec).rect(-34, 0, 7, 7, 0x35619e);
 }
 
+/** The same boat, but free to move: `reach` is how far it sails. */
+export function sailing(site: Site, x: number, y: number, angle: number, length: number, kind: 'motor' | 'sail', color: number, reach: number): void {
+  const [view, shadow, props] = [new Container(), new Graphics(), new Graphics()];
+  shadow.alpha = 0.28;
+  view.addChild(shadow, props);
+  boat({ shadow, props }, 0, 0, angle, length, kind, color);
+  site.life.afloat(view, x, y, angle, reach);
+}
+
 /** Boat with the bow towards local +x. */
-export function boat(site: Site, x: number, y: number, angle: number, length: number, kind: 'motor' | 'sail', color: number): void {
+export function boat(site: Pick<Site, 'shadow' | 'props'>, x: number, y: number, angle: number, length: number, kind: 'motor' | 'sail', color: number): void {
   const w = length * 0.34;
   const hull = (k: number): [number, number][] => [
     [-length * 0.5 * k, -w * 0.4 * k], [length * 0.12 * k, -w * 0.5 * k], [length * 0.36 * k, -w * 0.28 * k], [length * 0.5 * k, 0],
@@ -184,6 +207,7 @@ export function lighthouse(site: Site, x: number, y: number): void {
 export function fountain(site: Site, x: number, y: number): void {
   discShadow(site, x, y, 20, 5);
   const { props } = site;
+  site.life.ripples(x, y, 17);
   [[22, 0xe9e2d4], [18.5, 0x56b7d6], [14, 0x7fd0e6], [7.5, 0xe9e2d4], [5, 0x9fdef0], [2.2, 0xffffff]].forEach(([r, color]) => props.circle(x, y, r as number).fill(color as number));
 }
 

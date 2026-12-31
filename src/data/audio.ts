@@ -24,6 +24,11 @@ export const AUDIO = {
   /** Hits involving a player, and hits between opponents at zero distance. */
   playerImpact: 1.3,
   otherImpact: 0.6,
+  /** Public in the stands: always, and when it cheers. */
+  crowd: 0.05,
+  cheer: 0.3,
+  /** Clicks of the menus. */
+  menu: 0.16,
   /** Impact speed, above the lightest contact, that gives the loudest hit (u/s). */
   loudImpact: 170,
 };

@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { CarId } from '../data/cars';
 import type { Livery } from '../data/drivers';
 import { HUD_HEIGHT, WORLD_WIDTH } from '../data/world';
@@ -6,6 +6,7 @@ import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import { drawShell } from './carShapes';
 import { createText } from './text';
+import { textures } from './textures';
 
 /** Largest visual angle of the front wheels (rad). */
 const WHEEL_ANGLE = 0.45;
@@ -15,8 +16,10 @@ function wheel(length: number, width: number): Graphics {
   return new Graphics()
     .roundRect(-length / 2, -width / 2, length, width, 1.5)
     .fill(TYRE)
-    .rect(-length / 2 + 2, -0.5, length - 4, 1)
-    .fill({ color: 0xffffff, alpha: 0.16 });
+    .rect(-length / 2 + 1.5, -width / 4, length - 3, width / 2)
+    .fill(0x2b2d33)
+    .rect(-1.4, -width / 2, 2.8, width)
+    .fill({ color: 0xffffff, alpha: 0.13 });
 }
 
 function createMarker(code: string, color: number): Container {
@@ -45,16 +48,34 @@ export class CarView {
   private readonly frontWheels: Graphics[] = [];
   private readonly brakeLight: Graphics;
   private readonly flame: Graphics;
+  /** Light on the asphalt: brakes and boost, and the headlights at night. */
+  readonly headlight: Sprite | null = null;
+  private readonly brakeGlow: Sprite;
+  private readonly boostGlow: Sprite;
 
   private readonly marker: Container | null = null;
   /** Short message for the human who drives this car. */
   private readonly notice: Text | null = null;
 
   /** `isPlayer` marks a human's car: outline and tag, so it stands out in the pack. */
-  constructor({ color, accent, code }: Livery, model: CarId, isPlayer: boolean) {
+  constructor({ color, accent, code }: Livery, model: CarId, isPlayer: boolean, night = false) {
     this.shadow = new Graphics()
       .roundRect(-19, -8.5, 38, 17, 5)
-      .fill({ color: 0x000000, alpha: 0.3 });
+      .fill({ color: 0x000000, alpha: 0.2 })
+      .roundRect(-17.5, -7, 35, 14, 4)
+      .fill({ color: 0x000000, alpha: 0.22 });
+
+    const light = (texture: keyof ReturnType<typeof textures>, x: number, w: number, h: number, tint: number, alpha: number): Sprite => {
+      const sprite = new Sprite({ texture: textures()[texture], anchor: { x: texture === 'beam' ? 0 : 0.5, y: 0.5 }, tint, alpha, blendMode: 'add' });
+      sprite.setSize(w, h);
+      sprite.position.x = x;
+      return sprite;
+    };
+    // Kept by the scene below all the cars, or it would wash out the one ahead.
+    if (night) this.headlight = light('beam', 0, 120, 62, 0xfff2cc, 0.5);
+    this.brakeGlow = light('glow', -24, 44, 38, 0xff2a1a, night ? 0.8 : 0.45);
+    this.boostGlow = light('glow', -34, 92, 62, 0xff7a1a, 0.7);
+    this.body.addChild(this.brakeGlow, this.boostGlow);
 
     if (isPlayer) {
       this.body.addChild(
@@ -103,6 +124,8 @@ export class CarView {
   update(car: CarState, x: number, y: number, heading: number): void {
     this.body.position.set(x, y);
     this.body.rotation = heading;
+    this.headlight?.position.set(x + 17 * Math.cos(heading), y + 17 * Math.sin(heading));
+    if (this.headlight) this.headlight.rotation = heading;
     // The light is fixed: the shadow keeps its direction whatever the car's heading.
     this.shadow.position.set(x + 3, y + 4);
     this.shadow.rotation = heading;
@@ -117,6 +140,8 @@ export class CarView {
     // Blinks while it cannot be hit, after being put back on track.
     this.body.alpha = car.immunity > 0 ? 0.55 + 0.35 * Math.sin(car.immunity * 25) : 1;
     this.brakeLight.visible = car.braking;
+    this.brakeGlow.visible = car.braking;
+    this.boostGlow.visible = car.boostLeft > 0;
     this.flame.visible = car.boostLeft > 0;
     // Flicker derived from the simulation, so it needs no clock.
     this.flame.scale.x = 0.85 + 0.25 * Math.sin(car.boostLeft * 90);

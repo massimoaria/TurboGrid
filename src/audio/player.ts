@@ -1,3 +1,4 @@
+import type { MenuAction } from '../core/lobby';
 import type { EngineId } from '../data/engines';
 import type { ImpactId } from '../data/impacts';
 import type { Race, RaceEvent } from '../sim/race';
@@ -42,6 +43,10 @@ export class AudioPlayer {
     this.impact = impact;
     this.unlock();
     this.audio?.setImpact(impact);
+  }
+
+  onMenu(action: MenuAction): void {
+    if (this.context?.state === 'running') this.audio?.onMenu(action);
   }
 
   update(race: Race | null, paused: boolean): void {

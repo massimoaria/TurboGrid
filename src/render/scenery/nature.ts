@@ -150,10 +150,7 @@ export function water(site: Site, shape: readonly Point[], centre: Point, colors
 
 /** Small waves catching the light. */
 export function waves(site: Site, count: number): void {
-  site.scatter(count, 6, (x, y) => {
-    const w = between(5, 11, site.rng);
-    new Pen(site.ground, x, y).line([[-w, 1], [-w / 2, -1.5], [0, 1], [w / 2, -1.5], [w, 1]], 0xffffff, 1.6, 0.4);
-  }, 'water');
+  site.scatter(count, 6, (x, y) => site.life.wave(x, y), 'water');
 }
 
 export function lavaRiver(site: Site, path: readonly Point[], width: number): void {
@@ -175,6 +172,7 @@ export function lavaPool(site: Site, x: number, y: number, rx: number, ry: numbe
     const a = rng() * TAU;
     fill(ground, blob(x + Math.cos(a) * rx * 0.6, y + Math.sin(a) * ry * 0.6, rx * 0.12, ry * 0.12, 0.3, rng, 9), 0x3a1a12, 0.85);
   }
+  site.life.pulse(x, y, rx * 4.4, ry * 4.6, 0xff5a14, 0.6);
   site.glow.ellipse(x, y, rx * 1.5, ry * 1.6).fill({ color: 0xff4a10, alpha: 0.2 });
   site.flood(scaled(shape, x, y, 1.2));
 }

@@ -138,11 +138,11 @@ const harbour: Place = (site) => {
       const y = 250 + i * 42;
       b.pier(site, 190 + side * 27, y + 17, 42, 5, 0);
       if (rng() < 0.12 || !site.take({ x: 190 + side * 38, y, w: 48, h: 14 }, 'water')) continue;
-      b.boat(site, 190 + side * 38, y, side > 0 ? 0 : Math.PI, between(42, 52, rng), rng() > 0.45 ? 'sail' : 'motor', pick([0xe5e7ec, 0xc8452f, 0x2f6fb0, 0xf2c14e, 0x2f8f7f], rng));
+      b.sailing(site, 190 + side * 38, y, side > 0 ? 0 : Math.PI, between(42, 52, rng), rng() > 0.45 ? 'sail' : 'motor', pick([0xe5e7ec, 0xc8452f, 0x2f6fb0, 0xf2c14e, 0x2f8f7f], rng), 0);
     }
   }
   for (const [x, y, angle] of [[70, 140, 0.4], [300, 130, -0.5], [60, 330, 1.2]] as const) {
-    if (site.take({ x, y, r: 24 }, 'water')) b.boat(site, x, y, angle, 56, 'sail', pick([0xffffff, 0xf2c14e, 0xe86a4a], rng));
+    if (site.take({ x, y, r: 24 }, 'water')) b.sailing(site, x, y, angle, 56, 'sail', pick([0xffffff, 0xf2c14e, 0xe86a4a], rng), 24);
   }
   // Cargo terminal
   b.cargoShip(site, 1064, 196, Math.PI / 2);
@@ -169,7 +169,7 @@ const forest: Place = (site) => {
   n.water(site, lake, [1050, 610], { shore: 0x9a9360, shallow: 0x4a9fa6, deep: 0x245f77 });
   b.pier(site, 925, 632, 74, 11, -0.35);
   site.take({ x: 950, y: 624, w: 40, h: 14 }, 'water');
-  for (const [x, y, a] of [[985, 655, 0.5], [1110, 585, -0.7]] as const) if (site.take({ x, y, r: 12 }, 'water')) b.boat(site, x, y, a, 30, 'motor', 0xb5803f);
+  for (const [x, y, a] of [[985, 655, 0.5], [1110, 585, -0.7]] as const) if (site.take({ x, y, r: 12 }, 'water')) b.sailing(site, x, y, a, 30, 'motor', 0xb5803f, 12);
   n.waves(site, 16);
   for (let i = 0; i < 14; i++) {
     const [x, y] = [1050 + Math.cos(i * 1.7) * 128, 610 + Math.sin(i * 1.7) * 84];
@@ -234,12 +234,11 @@ const alpine: Place = (site) => {
   const lift: Point[] = [[1000, 520], [900, 470], [800, 400], [720, 345]];
   new Pen(site.shadow, 14, 20).line(lift, 0, 2);
   new Pen(site.props, 0, 0).line(lift, 0x3b3f49, 1.6);
-  lift.forEach(([x, y], i) => {
+  lift.forEach(([x, y]) => {
     site.take({ x, y, r: 10 });
     new Pen(site.props, x, y, 0.55).rect(0, 0, 5, 18, 0x5a606c);
-    const next = lift[i + 1];
-    if (next) for (const t of [0.3, 0.7]) new Pen(site.props, x + (next[0] - x) * t, y + (next[1] - y) * t, 0.55).rect(0, 0, 11, 7, 0xd8322a);
   });
+  site.life.lift(lift, 6);
   site.scatter(170, [9, 13], (x, y, r) => n.fir(site, x, y, r * 1.4, 0x2d5a4a, rng() > 0.25));
   site.scatter(30, [6, 12], (x, y, r) => n.rock(site, x, y, r, 0x8f9aa5));
 };
@@ -267,7 +266,7 @@ const tropical: Place = (site) => {
   }
   site.take({ x: 1040, y: 540, w: 14, h: 170 }, 'water');
   for (const [x, y, a, kind] of [[1160, 690, 0.4, 'sail'], [930, 690, -0.6, 'motor'], [1600, 960, 0.3, 'sail'], [1760, 880, -0.4, 'sail'], [1840, 1000, 0.8, 'motor'], [620, 820, 1.1, 'motor']] as const) {
-    if (site.take({ x, y, r: 22 }, 'water')) b.boat(site, x, y, a, kind === 'sail' ? 58 : 42, kind, pick([0xff7f50, 0xffd84d, 0xffffff, 0x2f6fb0], rng));
+    if (site.take({ x, y, r: 22 }, 'water')) b.sailing(site, x, y, a, kind === 'sail' ? 58 : 42, kind, pick([0xff7f50, 0xffd84d, 0xffffff, 0x2f6fb0], rng), 16);
   }
   n.waves(site, 90);
   for (const [x, y] of [[270, 420], [255, 520], [285, 620], [1480, 380], [1570, 420], [1530, 480]] as const) if (site.take({ x, y, r: 27 })) b.hut(site, x, y, 25);
@@ -313,6 +312,8 @@ const volcano: Place = (site) => {
   for (const [w, color] of [[17, 0x7a1f0c], [12, 0xf0501a], [5, 0xffb52e]] as const) new Pen(props, 0, 0).line(spill, color, w);
   new Pen(glow, 0, 0).line(spill, 0xff4a10, 44, 0.2);
   for (const [r, alpha] of [[130, 0.1], [85, 0.14], [50, 0.2]] as const) glow.circle(920, 298, r).fill({ color: 0xff4a10, alpha });
+  site.life.pulse(920, 298, 300, 240, 0xff5a14, 0.6);
+  site.life.plume(920, 292);
   for (const [x, y, r] of [[425, 390, 78], [1430, 330, 62], [360, 610, 66]] as const) {
     if (site.take({ x, y, r: r * 0.7 })) n.mountain(site, x, y, r, 0x4f3b37, null);
   }
@@ -345,6 +346,8 @@ const stadium: Place = (site) => {
   for (const [x, y] of [[230, 300], [230, 850], [1690, 300], [1690, 850], [620, 380], [1290, 380], [1290, 780], [620, 780], [955, 200], [955, 960]] as const) {
     if (site.take({ x, y, w: 34, h: 14 })) b.floodlight(site, x, y);
   }
+  site.life.searchlight(230, 300, 0.3);
+  site.life.searchlight(1690, 300, Math.PI - 0.3);
   // Paddock on the left, square with the podium on the right
   ground.roundRect(436, 440, 210, 280, 10).fill(0x4a4d58).roundRect(1262, 440, 210, 280, 10).fill(0x4a4d58);
   for (let i = 0; i < 6; i++) {
