@@ -19,3 +19,5 @@
 - **Le schermate si guardano, non basta che il codice compili.** L'asfalto bagnato era quasi bianco per un segno invertito: nessun test lo vedeva.
 - **Ciò che si anima deve avere una posizione iniziale** anche quando l'animazione è spenta (dettagli ridotti).
 - **Ogni schermata deve rispondere ai tasti di conferma e di uscita**, anche le attese: se i comandi ovvi non fanno nulla, per chi gioca il gioco è bloccato. Provare i finali con tutti i tasti, non solo con quelli scritti nel suggerimento.
+
+- **Tarare la difficoltà anche su chi va forte.** Avevo abbassato l'Intermedio guardando solo il giocatore simulato lento: l'utente ha finito per doppiare tutti. Regola: ogni modifica a un livello si misura con un pilota lento e uno bravo, guardando anche il distacco e i doppiati, e il giudizio dell'utente vale più della simulazione.

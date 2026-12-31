@@ -80,13 +80,14 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Suoni del pubblico, della pioggia e dei menu**: livelli in `data/audio.ts`.
 
 - **Fine gara** (segnalazione dell'utente: "è rimasto freezato"): il gioco non era bloccato, ma dopo il traguardo e ai risultati quasi nessun comando rispondeva. Ora Spazio, Invio, Esc, A e Start portano ai risultati e poi avanti, dopo 1,2 s di lettura.
-- **Fase 7, bilanciamento:** 200 gare per livello, ogni modello vince fra l'11% e il 25%, giro medio più veloce a ogni livello, nessun riposizionamento. Intermedio reso più facile (79% e 71%): il giocatore occasionale simulato passa dall'8° al 5° posto medio. Sul bagnato `SLIPPERY_PACE` alza il passo dell'IA dei livelli facili.
+- **Fase 7, bilanciamento:** 200 gare per livello, ogni modello vince fra l'11% e il 25%, giro medio più veloce a ogni livello, nessun riposizionamento. Intermedio: l'utente doppiava tutti, quindi passo riportato a 80% e 75% e rincorsa di chi è in fuga dal 3% al 20% (`chaseHumans`). Il pilota bravo simulato vince ancora sempre, ma con il secondo a 0,05-0,25 giri; l'occasionale arriva in media 8° sull'asciutto e 5°-6° sul bagnato. Sul bagnato `SLIPPERY_PACE` alza il passo dell'IA dei livelli facili.
 - **Fase 7, tasti** (`data/keys.ts`, `ui/screens/keys.ts`): i tasti di guida si scelgono nelle opzioni; se un tasto è già usato i due si scambiano. I menu usano sempre quelli fissi, così nessuno resta bloccato.
 - **Fase 7, accessibilità:** l'opzione "Vibrazione e lampi" spegne anche i flash; parte spenta se il sistema chiede meno movimento.
 - **GitHub:** repository privato `TurboGrid`. Ogni push su `main` esegue lint, build e test.
 
 ## Problemi aperti
 
+- A Intermedio con più giocatori l'IA rincorre il primo degli umani: chi è più lento può trovarsi un gruppo più veloce. Da provare.
 - I record sul giro non distinguono il meteo: in pratica si battono solo sull'asciutto.
 
 

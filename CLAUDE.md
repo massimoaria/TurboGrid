@@ -169,15 +169,15 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 
 | Parametro | Base | Intermedio | Avanzato | Pro | Super Pro |
 |---|---|---|---|---|---|
-| Quota della velocità massima sui rettilinei | 74% | 79% | 90% | 96% | 100% |
-| Quota della velocità limite in curva | 66% | 71% | 90% | 97% | 100% |
+| Quota della velocità massima sui rettilinei | 74% | 80% | 90% | 96% | 100% |
+| Quota della velocità limite in curva | 66% | 75% | 90% | 97% | 100% |
 | Differenza di passo fra il migliore e il peggiore | 14% | 10% | 7% | 5% | 3% |
 | Errori medi per giro | 1,5 | 1,0 | 0,5 | 0,2 | 0,05 |
 | Aggressività nei sorpassi | Minima | Bassa | Media | Alta | Molto alta |
 | Uso del boost | Casuale | Semplice | Buono | Molto buono | Ottimale |
 | Uscite di pista per auto e per gara | 0,35 | 0,30 | 0,25 | 0,20 | 0,12 |
 | Attesa di chi è indietro | 14% | 8% | 3% | No | No |
-| Rincorsa di chi è davanti | 3% | 3% | 2% | No | No |
+| Rincorsa di chi è davanti | 3% | 20% | 2% | No | No |
 | Calo di potenza dell'umano, per gara | 10% | 12,5% | 15% | 17,5% | 20% |
 | Aiuti all'umano | Sterzo e frenata | Frenata leggera | No | No | No |
 
