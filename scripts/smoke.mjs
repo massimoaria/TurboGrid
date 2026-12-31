@@ -73,13 +73,20 @@ try {
   await wait(2000);
   const listen = 'window.seen = []; turboGridLan.listen((e) => seen.push(e));';
   const heard = async (app, type) => {
-    for (let i = 0; i < 40; i++) {
+    const start = Date.now();
+    while (Date.now() - start < 20_000) {
       const found = await app.run(`JSON.stringify(seen.find((e) => e.type === "${type}") ?? null)`);
-      if (found !== 'null') return JSON.parse(found);
-      await wait(100);
+      if (found !== 'null') {
+        console.log(`     "${type}" after ${Date.now() - start} ms`);
+        return JSON.parse(found);
+      }
+      await wait(50);
     }
+    console.log(`     no "${type}", only ${await app.run('JSON.stringify(seen.map((e) => e.type))')}`);
     return null;
   };
+  const pace = 'new Promise((done) => { let n = 0; const f = () => (n++, requestAnimationFrame(f)); f(); setTimeout(() => done(n / 2), 2000); })';
+  console.log(`     frames a second: ${await Promise.all([one.run(pace), two.run(pace)])}`);
   await one.run(`${listen} turboGridLan.host({ name: turboGridLan.computerName, build: 'x', players: 0 })`);
   await two.run(`${listen} turboGridLan.search()`);
   check('a game is found', (await heard(two, 'found'))?.info.build === 'x');
@@ -94,7 +101,7 @@ try {
   await one.run(`turboGridLan.sendFast(${peer}, new Uint8Array([8]))`);
   check('and come back', (await heard(two, 'fast')) !== null);
   await two.quit();
-  check('who leaves is noticed', (await heard(one, 'close'))?.peer === peer);
+  check('who leaves is noticed', peer !== undefined && (await heard(one, 'close'))?.peer === peer);
   check('no errors', one.errors.length + two.errors.length === 0);
   for (const error of [...one.errors, ...two.errors]) console.log(error);
   await one.quit();
