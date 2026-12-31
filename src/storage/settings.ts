@@ -12,7 +12,7 @@ export interface Settings {
 }
 
 const KEY = 'turboGrid.settings';
-const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: true, audio: 'all', engine: 'v8' };
+const DEFAULTS: Settings = { difficulty: 'base', laps: DEFAULT_LAPS, aids: true, audio: 'all', engine: 'v6' };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

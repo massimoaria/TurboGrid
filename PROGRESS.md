@@ -47,7 +47,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Durata:** 5, 10 o 15 giri. Cariche boost e imprevisti crescono in proporzione (riferimento: 5 giri).
 - Difficoltà, giri e aiuti si cambiano solo prima del via, in pausa o a gara finita: un tasto sbagliato non butta via la gara. R invece ricomincia sempre.
 - **Audio anticipato dalla fase 6** su richiesta dell'utente: tutto sintetizzato in `src/audio/`, livelli in `data/audio.ts`, brano in `data/music.ts`. Un tasto per tutto / solo effetti / solo musica / spento; i volumi separati arrivano con la schermata delle opzioni.
-- **Motore rifatto:** il primo suonava come una moto (nota dell'utente). Ora si simulano gli scoppi dei cilindri, con risonanze di scarico, aspirazione e 6 marce. Tre motori provvisori (V8, V10, V6 turbo) con il tasto N, valori in `data/engines.ts`: l'utente sceglie a orecchio.
+- **Motore rifatto:** il primo suonava come una moto (nota dell'utente). Ora si simulano gli scoppi dei cilindri, con risonanze di scarico, aspirazione e 6 marce. Tre motori (V8, V10, V6 turbo) con il tasto N, valori in `data/engines.ts`: l'utente ha scelto il **V6 turbo**, ora predefinito (31/12/2026). Gli altri restano per i modelli di auto della fase 4.
 - Le scelte sono salvate in `localStorage` (`storage/settings.ts`), con controllo dei dati.
 
 ## Problemi aperti
