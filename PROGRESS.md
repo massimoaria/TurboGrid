@@ -26,6 +26,9 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - In prova libera il boost si ricarica a ogni giro. In gara no.
 - App desktop per Windows x64 e macOS ARM: richiesta dall'utente per dopo la fase 7.
 
+- Boost di 2 s invece di 1,2: chiesto dall'utente dopo la prima prova.
+- La tastiera dimentica i tasti premuti quando la finestra perde il focus, la scheda si nasconde o si preme R.
+
 ## Problemi aperti
 
 - I bordi dello schermo fanno da barriera provvisoria; rocce e cactus sono solo decorativi. I muri arrivano in fase 2.

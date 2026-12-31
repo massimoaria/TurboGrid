@@ -17,7 +17,7 @@ const RANGES: Partial<Record<keyof Tuning, [number, number, number]>> = {
   steerRelease: [3, 30, 0.5],
   boostTopSpeed: [1, 1.5, 0.01],
   boostAcceleration: [1, 3, 0.1],
-  boostDuration: [0.4, 3, 0.1],
+  boostDuration: [0.4, 5, 0.1],
 };
 
 const STYLE = `

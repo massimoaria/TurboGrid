@@ -64,7 +64,10 @@ async function start(): Promise<void> {
     }
   });
 
+  document.addEventListener('visibilitychange', () => keyboard.releaseAll());
+
   keyboard.onPress('KeyR', () => {
+    keyboard.releaseAll();
     world = new World(track, tuning, 1);
     previous = pose();
     skids.lift();

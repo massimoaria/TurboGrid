@@ -62,7 +62,7 @@ export const DEFAULT_TUNING: Readonly<Tuning> = {
 
   boostTopSpeed: 1.2,
   boostAcceleration: 1.6,
-  boostDuration: 1.2,
+  boostDuration: 2,
   boostCharges: 3,
 
   edgeRestitution: 0.3,
