@@ -21,9 +21,9 @@ export function onMenuKeys(keyboard: Keyboard, handler: (device: DeviceId, actio
   for (const [code, [device, action]] of Object.entries(MENU_KEYS)) keyboard.onPress(code, () => handler(device, action));
 }
 
-export function padMenuAction(action: PadAction): MenuAction {
+export function padMenuAction(action: PadAction): MenuAction | null {
   if (action === 'start') return 'confirm';
-  return action === 'top' ? 'laps' : action;
+  return action === 'top' ? null : action;
 }
 
 export const padIndex = (device: DeviceId): number | null => (device.startsWith('pad') ? Number(device.slice(3)) : null);

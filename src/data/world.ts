@@ -9,6 +9,9 @@ export const SIM_DT = 1 / SIM_HZ;
 export const CAR_LENGTH = 40;
 export const CAR_WIDTH = 18;
 
+/** Thickness of the walls beside the track (u). */
+export const WALL_THICKNESS = 6;
+
 /** Width of the curbs, outside the asphalt edge. */
 export const CURB_WIDTH = 11;
 /** Curbs are placed where the centreline radius is below this value. */

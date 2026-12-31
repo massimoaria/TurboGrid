@@ -24,9 +24,17 @@ export class Keyboard {
   private readonly held = new Set<string>();
   private readonly pressHandlers = new Map<string, () => void>();
 
+  /** Receives the typed text before anything else; returns true to keep the key for itself. */
+  onType: ((key: string) => boolean) | null = null;
+
   constructor(target: Pick<Window, 'addEventListener'>) {
     target.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // A key held down writes once, but goes on deleting.
+      if (this.onType?.(e.repeat && e.key !== 'Backspace' ? '' : e.key)) {
+        e.preventDefault();
+        return;
+      }
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (!e.repeat) this.pressHandlers.get(e.code)?.();
       this.held.add(e.code);

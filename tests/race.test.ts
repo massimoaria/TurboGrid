@@ -22,6 +22,7 @@ function place(world: World, i: number, progress: number, lateral: number, turn:
     vy: Math.sin(heading) * speed,
     yawRate: 0,
   });
+  world.entrants[i]!.position = locate(track, car.x, car.y);
 }
 const GAS: Command = { ...IDLE, throttle: 1 };
 

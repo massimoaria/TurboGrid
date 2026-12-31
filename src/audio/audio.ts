@@ -1,10 +1,11 @@
-import { AUDIO, type AudioMode } from '../data/audio';
+import { AUDIO } from '../data/audio';
 import type { EngineId } from '../data/engines';
-import { PLAYER_LIVERIES } from '../data/drivers';
+import { MAX_PLAYERS } from '../data/drivers';
 import { WORLD_WIDTH } from '../data/world';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
 import type { Race, RaceEvent } from '../sim/race';
+import type { Settings } from '../storage/settings';
 import { impactStrength, playImpact, TyreVoice } from './contactSounds';
 import { EngineVoice } from './engineSound';
 import { Music } from './music';
@@ -18,6 +19,8 @@ export function squealAmount(car: Pick<CarState, 'slide' | 'surface'>): number {
   return clamp((car.slide - AUDIO.skidFrom) / (AUDIO.skidFull - AUDIO.skidFrom), 0, 1) ** 0.7;
 }
 
+export type Volumes = Pick<Settings, 'music' | 'effects'>;
+
 /** All the game's sound. It only listens to the race: it never changes it. */
 export class GameAudio {
   private readonly effects: GainNode;
@@ -29,7 +32,7 @@ export class GameAudio {
   private lastLights = 0;
   private lastHit = { pair: '', time: -1 };
 
-  constructor(private readonly context: BaseAudioContext, private mode: AudioMode, engine: EngineId) {
+  constructor(private readonly context: BaseAudioContext, private volumes: Volumes, engine: EngineId) {
     const limiter = new DynamicsCompressorNode(context, { threshold: -14, ratio: 8 });
     const master = new GainNode(context, { gain: AUDIO.master });
     limiter.connect(master).connect(context.destination);
@@ -45,12 +48,12 @@ export class GameAudio {
         engine: new EngineVoice(context, this.effects, this.noise, engine),
         tyres: new TyreVoice(context, this.effects, this.noise),
       }));
-    this.players = voices(PLAYER_LIVERIES.length);
+    this.players = voices(MAX_PLAYERS);
     this.others = voices(AUDIO.otherVoices);
   }
 
-  setMode(mode: AudioMode): void {
-    this.mode = mode;
+  setVolumes(volumes: Volumes): void {
+    this.volumes = volumes;
   }
 
   setEngine(engine: EngineId): void {
@@ -60,13 +63,13 @@ export class GameAudio {
   /** Call every frame. `race` is null in the menus. */
   update(race: Race | null, paused: boolean): void {
     const now = this.context.currentTime;
-    const { mode } = this;
     const quiet = paused || !race;
-    const withEffects = mode === 'all' || mode === 'effects';
-    const withMusic = mode === 'all' || mode === 'music';
-    this.effects.gain.setTargetAtTime(withEffects && !quiet ? AUDIO.effects : 0, now, 0.05);
-    this.musicBus.gain.setTargetAtTime(withMusic ? AUDIO.music * (quiet ? AUDIO.pausedMusic : 1) : 0, now, 0.1);
-    if (withMusic) this.music.schedule();
+    // Squared, so each step sounds like the same change.
+    const effects = AUDIO.effects * (this.volumes.effects / 8) ** 2;
+    const music = AUDIO.music * (this.volumes.music / 8) ** 2;
+    this.effects.gain.setTargetAtTime(quiet ? 0 : effects, now, 0.05);
+    this.musicBus.gain.setTargetAtTime(music * (paused ? AUDIO.pausedMusic : 1), now, 0.1);
+    if (music > 0) this.music.schedule();
     if (quiet) return;
     this.updateCars(race);
     if (race.lights > this.lastLights) this.tone(440, 0.16, 0.25);

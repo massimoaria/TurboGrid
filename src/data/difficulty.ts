@@ -35,7 +35,7 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
   /** For children and first-time players. */
   base: {
     speedQuota: 0.74,
-    cornerQuota: 0.75,
+    cornerQuota: 0.66,
     spread: 0.14,
     mistakesPerLap: 1.5,
     offsPerRace: 0.35,

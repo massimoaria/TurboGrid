@@ -8,3 +8,7 @@
 - **Suoni:** un'onda semplice con il tono che sale sembra una moto o un ronzio. Per un'auto servono gli scoppi irregolari dei cilindri, le risonanze e marce lunghe. Non potendo ascoltare, offrire più varianti confrontabili al volo.
 - **Soglie di suoni ed effetti:** misurare prima i valori reali in gara (qui scivolata e forza degli urti), poi tarare. Una soglia scelta a intuito aveva reso le derapate mute.
 - **Aiuti alla guida:** devono completare l'azione del giocatore, mai sostituirla. Provare sempre anche il caso "nessuno tocca lo sterzo", non solo se i principianti vanno bene.
+
+- **Seed indipendenti nelle misure.** Ripetere gli stessi seed su otto piste dà 40 gare indipendenti, non 320: la Lince sembrava vincere il 5% o il 14% a seconda del blocco. Usare seed diversi per ogni pista e guardare la dispersione prima di toccare il bilanciamento.
+- **Il livello Base va provato su ogni pista**, non solo sull'ovale: con più curve il principiante simulato passava dal 4° al 9° posto.
+- **Un comando che apre un programma di sistema può restare appeso** (anteprime di macOS): per vedere un disegno usare il browser.

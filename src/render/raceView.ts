@@ -20,12 +20,16 @@ interface Pose {
 const TELEPORT = 12;
 const GO_MESSAGE_TIME = 0.9;
 const FINISH_MESSAGE_TIME = 2.5;
+const RECORD_MESSAGE_TIME = 1.8;
 
 /** Everything drawn for one race, above the static track. */
 export class RaceView {
   readonly view = new Container();
   private readonly cars: CarView[];
-  private readonly skids: SkidMarks;
+  /** Tyre marks on the ground and, if there is one, on the bridge. */
+  private readonly skids: SkidMarks[];
+  /** Cars on the ground and on the bridge. */
+  private readonly levels = [new Container(), new Container()] as const;
   private readonly smoke = new Smoke();
   private readonly hud: Hud;
   private readonly banner = new Banner();
@@ -33,18 +37,24 @@ export class RaceView {
   private readonly lights = new StartLights();
   private results: Container | null = null;
   private previous: Pose[];
+  private readonly recordAt = new Map<number, number>();
 
   constructor(
     private readonly race: Race,
     private readonly field: readonly FieldEntry[],
-    private readonly settings: Pick<Settings, 'audio' | 'engine'>,
+    private readonly settings: Pick<Settings, 'music' | 'engine'>,
     renderer: Renderer,
+    private readonly bridge: Container | null,
   ) {
-    this.skids = new SkidMarks(renderer);
-    this.cars = field.map(({ livery, human }) => new CarView(livery, human));
+    const onLevel = (level: number) => (i: number) => race.world.entrants[i]?.position.sample.level === level;
+    this.skids = (bridge ? [0, 1] : [0]).map((level) => new SkidMarks(renderer, onLevel(level)));
+    this.cars = field.map(({ livery, model, human }) => new CarView(livery, model, human));
     this.hud = new Hud(race, field);
     this.previous = this.poses();
-    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.lights.view, this.menu.view, this.banner.view);
+    const [ground, above] = this.levels;
+    ground.addChild(...this.cars.map((c) => c.view));
+    const upper = bridge && this.skids[1] ? [bridge, this.skids[1].view] : [];
+    this.view.addChild((this.skids[0] as SkidMarks).view, ground, ...upper, above, this.smoke.view, this.hud.view, this.lights.view, this.menu.view, this.banner.view);
   }
 
   /** Call before each simulation step: rendering interpolates from here. */
@@ -67,7 +77,12 @@ export class RaceView {
         from.heading + wrapAngle(car.heading - from.heading) * k,
       );
     });
-    this.skids.update(states);
+    race.world.entrants.forEach(({ position }, i) => {
+      const view = this.cars[i]?.view;
+      const level = this.levels[position.sample.level > 0 ? 1 : 0];
+      if (view && view.parent !== level) level.addChild(view);
+    });
+    for (const skids of this.skids) skids.update(states);
     if (!paused) {
       race.world.entrants.forEach(({ car, fault, out }, i) => {
         if (fault || out) this.smoke.emit(car.x, car.y, out ? 0.35 : 1);
@@ -90,7 +105,9 @@ export class RaceView {
   }
 
   destroy(): void {
-    this.skids.destroy();
+    for (const skids of this.skids) skids.destroy();
+    // The bridge belongs to the track, which outlives the race.
+    this.bridge?.removeFromParent();
     this.view.destroy({ children: true });
   }
 
@@ -103,6 +120,11 @@ export class RaceView {
     return own || (race.time < GO_MESSAGE_TIME ? t('go') : '');
   }
 
+  /** Shows that a player has just set the best lap ever on this track. */
+  announceRecord(player: number): void {
+    this.recordAt.set(player, this.race.time);
+  }
+
   private playerMessage(player: number): string {
     const { race } = this;
     if (race.phase !== 'racing') return '';
@@ -112,7 +134,9 @@ export class RaceView {
       const place = race.standings.indexOf(player) + 1;
       return race.time - finished < FINISH_MESSAGE_TIME ? `${t('finished')} ${place}°` : '';
     }
-    return race.world.entrants[player]?.wrongWay ? t('wrongWay') : '';
+    if (race.world.entrants[player]?.wrongWay) return t('wrongWay');
+    const record = this.recordAt.get(player);
+    return record !== undefined && race.time - record < RECORD_MESSAGE_TIME ? t('newRecord') : '';
   }
 
   private poses(): Pose[] {

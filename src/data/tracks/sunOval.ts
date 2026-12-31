@@ -4,6 +4,7 @@ const W = 124;
 
 export const SUN_OVAL: TrackDef = {
   id: 'sunOval',
+  theme: 'desert',
   runoff: { left: 44, right: 22 },
   points: [
     { x: 960, y: 985, width: W },

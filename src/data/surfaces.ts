@@ -14,3 +14,8 @@ export const SURFACES: Record<Surface, SurfaceProps> = {
   grass: { grip: 0.55, topSpeed: 0.55 },
   gravel: { grip: 0.45, topSpeed: 0.4 },
 };
+
+/** Ground beside the track, where the car sinks in and slows down. */
+export function isLoose(surface: Surface): boolean {
+  return surface === 'grass' || surface === 'gravel';
+}

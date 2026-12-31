@@ -1,10 +1,11 @@
 import { COLLISION, DRAFT, GRID, RACE } from '../data/race';
+import { CARS, tuningFor, type CarStats } from '../data/cars';
 import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { createCar, IDLE, stepCar, type CarState, type Command } from './car';
 import { collideCars, collideWalls } from './collisions';
 import { createLapState, stepLap, type LapState } from './laps';
-import { clamp } from './math';
+import { clamp, wrapDistance } from './math';
 import { locate, pointAt, sampleAt, type Track, type TrackPosition } from './track';
 
 export type SimEvent =
@@ -17,6 +18,8 @@ export type SimEvent =
 export type FaultKind = 'powerLoss' | 'retirement';
 
 export interface Entrant {
+  /** Performance of this car: the shared tuning adapted to its model. */
+  readonly tuning: Tuning;
   car: CarState;
   lap: LapState;
   position: TrackPosition;
@@ -35,23 +38,31 @@ export interface Entrant {
 /** The physical world: same track, tuning and commands always give the same result. */
 export class World {
   readonly entrants: Entrant[] = [];
+  private readonly models: readonly CarStats[];
 
   constructor(
     readonly track: Track,
     readonly tuning: Tuning,
-    carCount: number,
+    /** Models in grid order, or just how many standard cars. */
+    cars: number | readonly CarStats[],
   ) {
-    for (let slot = 0; slot < carCount; slot++) this.entrants.push(this.createOnGrid(slot));
+    this.models = typeof cars === 'number' ? Array.from({ length: cars }, () => CARS.lince) : cars;
+    this.models.forEach((stats, slot) => this.entrants.push(this.createOnGrid(slot, tuningFor(tuning, stats))));
+  }
+
+  /** Applies changes made to the shared tuning during a race. */
+  retune(): void {
+    this.entrants.forEach(({ tuning }, i) => Object.assign(tuning, tuningFor(this.tuning, this.models[i] as CarStats)));
   }
 
   /** Advances by one fixed step. `commands[i]` drives car `i`. */
   step(commands: readonly Command[]): SimEvent[] {
     const events: SimEvent[] = [];
     this.updateDraft();
-    this.entrants.forEach(({ car, out }, i) => {
+    this.entrants.forEach(({ car, out, tuning }, i) => {
       if (out) return;
       car.immunity = Math.max(0, car.immunity - SIM_DT);
-      if (stepCar(car, commands[i] ?? IDLE, this.tuning, SIM_DT)) {
+      if (stepCar(car, commands[i] ?? IDLE, tuning, SIM_DT)) {
         events.push({ type: 'boost', car: i });
       }
     });
@@ -64,12 +75,13 @@ export class World {
     return events;
   }
 
-  private createOnGrid(slot: number): Entrant {
+  private createOnGrid(slot: number, tuning: Tuning): Entrant {
     const offset = GRID.firstSlot + slot * GRID.spacing;
     const { x, y } = pointAt(this.track, -offset, slot % 2 === 0 ? -GRID.lateral : GRID.lateral);
     const { tx, ty } = sampleAt(this.track, -offset);
     return {
-      car: createCar(x, y, Math.atan2(ty, tx), this.tuning),
+      tuning,
+      car: createCar(x, y, Math.atan2(ty, tx), tuning),
       lap: createLapState(offset),
       position: locate(this.track, x, y),
       wrongWay: false,
@@ -112,14 +124,17 @@ export class World {
       for (let j = i + 1; j < entrants.length; j++) {
         const b = entrants[j] as Entrant;
         if (b.out) continue;
-        const impact = collideCars(a.car, b.car);
+        // Close on the screen but far along the track: one is on the bridge, the other below.
+        const apart = wrapDistance(a.position.progress - b.position.progress, this.track.length);
+        if (Math.abs(apart) > COLLISION.sameRoad) continue;
+        const impact = collideCars(a.car, b.car, a.tuning.mass, b.tuning.mass);
         this.report(i, j, impact, events);
         this.report(j, i, impact, events);
       }
     });
     // Walls come last: whatever the cars do to each other, nobody ends up outside.
     entrants.forEach((entrant, i) => {
-      this.report(i, null, collideWalls(entrant.car, this.track), events);
+      this.report(i, null, collideWalls(entrant.car, this.track, entrant.position.progress, entrant.tuning.contactLoss), events);
     });
   }
 
@@ -133,7 +148,7 @@ export class World {
 
   private updatePosition(entrant: Entrant, i: number, events: SimEvent[]): void {
     const { car, lap } = entrant;
-    entrant.position = locate(this.track, car.x, car.y);
+    entrant.position = locate(this.track, car.x, car.y, entrant.position.progress);
     const { progress, surface, sample } = entrant.position;
     car.surface = surface;
     if (stepLap(lap, progress, this.track.length, SIM_DT) && lap.last !== null) {

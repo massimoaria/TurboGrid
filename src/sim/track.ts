@@ -1,5 +1,5 @@
 import type { Surface } from '../data/surfaces';
-import type { TrackDef, TrackPoint } from '../data/tracks/types';
+import type { Stretch, ThemeId, TrackDef, TrackPoint } from '../data/tracks/types';
 import { CURB_MAX_RADIUS, CURB_WIDTH } from '../data/world';
 import { mod, wrapAngle } from './math';
 
@@ -7,6 +7,8 @@ const SAMPLE_SPACING = 8;
 const SPLINE_STEPS = 64;
 /** Coarse stride of the nearest-point search, refined afterwards. */
 const SEARCH_STRIDE = 8;
+/** Samples searched on each side when the previous position is known. */
+const NEAR_WINDOW = 12;
 /** Samples on each side used to smooth curvature. */
 const CURVATURE_WINDOW = 4;
 
@@ -23,6 +25,11 @@ export interface TrackSample {
   /** Signed curvature (1/u), positive for right-hand bends. */
   curvature: number;
   curb: boolean;
+  /** Surface of the left and right half of the road, and of the ground beside it. */
+  road: readonly [left: Surface, right: Surface];
+  ground: readonly [left: Surface, right: Surface];
+  /** 1 on a bridge, 0 elsewhere. */
+  level: number;
 }
 
 export interface TrackPosition {
@@ -37,6 +44,7 @@ export interface TrackPosition {
 
 export interface Track {
   id: string;
+  theme: ThemeId;
   samples: readonly TrackSample[];
   length: number;
   spacing: number;
@@ -101,6 +109,32 @@ function resample(line: readonly TrackPoint[]): { points: TrackPoint[]; length: 
   return { points, length };
 }
 
+function covers({ from, to }: Stretch, share: number): boolean {
+  return from <= to ? share >= from && share <= to : share >= from || share <= to;
+}
+
+/** Surfaces of the four strips of a track at a given share of the lap. */
+function surfacesAt(def: TrackDef, share: number): Pick<TrackSample, 'road' | 'ground'> {
+  const road: [Surface, Surface] = ['asphalt', 'asphalt'];
+  const ground: [Surface, Surface] = ['grass', 'grass'];
+  for (const zone of def.zones ?? []) {
+    if (!covers(zone, share)) continue;
+    const { area, surface } = zone;
+    if (area === 'road' || area === 'roadLeft') road[0] = surface;
+    if (area === 'road' || area === 'roadRight') road[1] = surface;
+    if (area === 'sides' || area === 'left') ground[0] = surface;
+    if (area === 'sides' || area === 'right') ground[1] = surface;
+  }
+  return { road, ground };
+}
+
+/** Surface under a point of the cross-section. `distance` is from the centreline, never negative. */
+export function surfaceAt(s: TrackSample, lateral: number, distance = Math.abs(lateral)): Surface {
+  const side = lateral > 0 ? 1 : 0;
+  if (distance <= s.halfWidth) return s.road[side];
+  return s.curb && distance <= s.halfWidth + CURB_WIDTH ? 'curb' : s.ground[side];
+}
+
 export function buildTrack(def: TrackDef): Track {
   const { points, length } = resample(tracePolyline(def.points));
   const spacing = length / points.length;
@@ -125,9 +159,11 @@ export function buildTrack(def: TrackDef): Track {
       wallRight: p.width / 2 + def.runoff.right,
       curvature,
       curb: Math.abs(curvature) > 1 / CURB_MAX_RADIUS,
+      ...surfacesAt(def, i / points.length),
+      level: def.bridge && covers(def.bridge, i / points.length) ? 1 : 0,
     };
   });
-  return { id: def.id, samples, length, spacing };
+  return { id: def.id, theme: def.theme, samples, length, spacing };
 }
 
 export function sampleAt(track: Track, progress: number): TrackSample {
@@ -140,7 +176,11 @@ export function pointAt(track: Track, progress: number, lateral: number): { x: n
   return { x: s.x - s.ty * lateral, y: s.y + s.tx * lateral };
 }
 
-export function locate(track: Track, x: number, y: number): TrackPosition {
+/**
+ * Finds a point on the track. With `near`, the last known progress, only that stretch is searched:
+ * it is faster, and where the track crosses itself it keeps a car on its own road.
+ */
+export function locate(track: Track, x: number, y: number, near?: number): TrackPosition {
   const { samples } = track;
   let best = 0;
   let bestDist = Infinity;
@@ -153,9 +193,14 @@ export function locate(track: Track, x: number, y: number): TrackPosition {
       best = i;
     }
   };
-  for (let i = 0; i < samples.length; i += SEARCH_STRIDE) consider(i);
-  const coarse = best;
-  for (let k = 1 - SEARCH_STRIDE; k < SEARCH_STRIDE; k++) consider(coarse + k);
+  if (near !== undefined) {
+    const last = Math.round(near / track.spacing);
+    for (let k = -NEAR_WINDOW; k <= NEAR_WINDOW; k++) consider(last + k);
+  } else {
+    for (let i = 0; i < samples.length; i += SEARCH_STRIDE) consider(i);
+    const coarse = best;
+    for (let k = 1 - SEARCH_STRIDE; k < SEARCH_STRIDE; k++) consider(coarse + k);
+  }
 
   const s = samples[best] as TrackSample;
   const dx = x - s.x;
@@ -164,11 +209,5 @@ export function locate(track: Track, x: number, y: number): TrackPosition {
   const progress = mod(best * track.spacing + dx * s.tx + dy * s.ty, track.length);
   // Real distance, not |lateral|: far from the track the two can differ.
   const distance = Math.sqrt(bestDist);
-  const surface: Surface =
-    distance <= s.halfWidth
-      ? 'asphalt'
-      : s.curb && distance <= s.halfWidth + CURB_WIDTH
-        ? 'curb'
-        : 'grass';
-  return { sample: s, progress, lateral, surface };
+  return { sample: s, progress, lateral, surface: surfaceAt(s, lateral, distance) };
 }

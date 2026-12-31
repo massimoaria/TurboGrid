@@ -38,7 +38,8 @@ for (const def of tracks) {
   for (const difficulty of difficulties) {
     const total = { laps: 0, best: 0, collisions: 0, resets: 0, finished: 0, retired: 0, spread: 0, gained: 0, cars: 0 };
     for (let r = 0; r < Number(values.races); r++) {
-      const seed = Number(values.seed) + r;
+      // Different on each track, or the same grids would come back on all of them.
+      const seed = Number(values.seed) + r + 1000 * TRACKS.indexOf(def);
       raceId++;
       const field = createField({ track, lines, difficulty: DIFFICULTIES[difficulty as DifficultyId], seed, humans: [], laps });
       const race = new Race(track, tuning, field, laps);
@@ -48,7 +49,7 @@ for (const def of tracks) {
         const time = race.finishTimes[car] ?? null;
         rows.push(
           [
-            raceId, seed, track.id, difficulty, field[car]!.livery.code, 'lince', car + 1, place + 1,
+            raceId, seed, track.id, difficulty, field[car]!.livery.code, field[car]!.model, car + 1, place + 1,
             lap.best?.toFixed(3) ?? '', time?.toFixed(3) ?? '', collisions, resets,
           ].join(','),
         );

@@ -1,8 +1,11 @@
 import { AI } from '../data/ai';
 import { DRAFT } from '../data/race';
+import { SURFACES, type Surface } from '../data/surfaces';
 import type { Tuning } from '../data/tuning';
 import { clamp, mod } from '../sim/math';
-import type { Track, TrackSample } from '../sim/track';
+import { surfaceAt, type Track, type TrackSample } from '../sim/track';
+
+const SURFACE_IDS = Object.keys(SURFACES) as Surface[];
 
 /** A path around the track, sampled like the centreline. */
 export interface RacingLine {
@@ -13,6 +16,9 @@ export interface RacingLine {
   curvature: Float64Array;
   /** Distance to the next sample along this path. */
   step: Float64Array;
+  /** Grip and top speed of the surface along this path (share of dry asphalt). */
+  grip: Float64Array;
+  topSpeed: Float64Array;
 }
 
 /** From coarse to fine: long bends settle quickly on few points, details come later. */
@@ -106,7 +112,9 @@ function measure(track: Track, lateral: Float64Array, shift: number): RacingLine
     return (2 * Math.abs(cross)) / Math.max(sides, 1e-9);
   });
   const step = lateral.map((_, i) => Math.hypot(at(xs, i + 1) - at(xs, i), at(ys, i + 1) - at(ys, i)));
-  return { shift, lateral, curvature, step };
+  const surface = lateral.map((o, i) => SURFACE_IDS.indexOf(surfaceAt(track.samples[i] as TrackSample, o)));
+  const property = (key: 'grip' | 'topSpeed'): Float64Array => surface.map((id) => SURFACES[SURFACE_IDS[id] ?? 'asphalt'][key]);
+  return { shift, lateral, curvature, step, grip: property('grip'), topSpeed: property('topSpeed') };
 }
 
 /** The ideal line and its parallel alternatives, ordered by shift. */
@@ -123,15 +131,15 @@ export function buildRacingLines(track: Track): RacingLine[] {
 export function speedProfile(line: RacingLine, tuning: Tuning, cornerQuota: number): Float64Array {
   const n = line.curvature.length;
   const fastest = tuning.topSpeed * tuning.boostTopSpeed * (1 + DRAFT.topSpeed);
-  const speed = line.curvature.map((k) =>
-    Math.min(fastest, cornerQuota * Math.sqrt(tuning.lateralGrip / Math.max(k, 1e-6))),
+  const speed = line.curvature.map((k, i) =>
+    Math.min(fastest, cornerQuota * Math.sqrt((tuning.lateralGrip * (line.grip[i] as number)) / Math.max(k, 1e-6))),
   );
   const braking = 2 * tuning.braking * AI.brakingShare;
   // Two laps, so the result does not depend on where the loop starts.
   for (let k = 2 * n - 1; k >= 0; k--) {
     const i = k % n;
     const next = speed[(i + 1) % n] as number;
-    speed[i] = Math.min(speed[i] as number, Math.sqrt(next ** 2 + braking * (line.step[i] as number)));
+    speed[i] = Math.min(speed[i] as number, Math.sqrt(next ** 2 + braking * (line.grip[i] as number) * (line.step[i] as number)));
   }
   return speed;
 }

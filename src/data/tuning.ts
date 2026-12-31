@@ -32,6 +32,11 @@ export interface Tuning {
   /** Same, when the key is released or reversed (1/s). */
   steerRelease: number;
 
+  /** Weight in the contacts between cars, relative to a standard car. */
+  mass: number;
+  /** Speed lost against the walls, relative to a standard car. */
+  contactLoss: number;
+
   boostTopSpeed: number;
   boostAcceleration: number;
   /** Boost duration (s). */
@@ -57,6 +62,9 @@ export const DEFAULT_TUNING: Readonly<Tuning> = {
   selfAlign: 2,
   steerAttack: 14,
   steerRelease: 16,
+
+  mass: 1,
+  contactLoss: 1,
 
   boostTopSpeed: 1.2,
   boostAcceleration: 1.6,

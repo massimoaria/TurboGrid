@@ -156,7 +156,7 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 | Parametro | Base | Intermedio | Avanzato | Pro | Super Pro |
 |---|---|---|---|---|---|
 | Quota della velocità massima sui rettilinei | 74% | 80% | 90% | 96% | 100% |
-| Quota della velocità limite in curva | 75% | 82% | 90% | 97% | 100% |
+| Quota della velocità limite in curva | 66% | 82% | 90% | 97% | 100% |
 | Differenza di passo fra il migliore e il peggiore | 14% | 10% | 7% | 5% | 3% |
 | Errori medi per giro | 1,5 | 1,0 | 0,5 | 0,2 | 0,05 |
 | Aggressività nei sorpassi | Minima | Bassa | Media | Alta | Molto alta |
@@ -186,13 +186,15 @@ Campionato:
 - Umani e IA mantengono auto e identità per tutto il campionato.
 - **Officina tra le gare:** i premi in denaro comprano miglioramenti (velocità, accelerazione, tenuta, freni; massimo 3 livelli ciascuno) e cariche boost extra. Anche l'IA spende con le stesse regole. L'officina si può disattivare all'inizio.
 - I miglioramenti devono contare, senza rendere impossibile la rimonta a chi è indietro.
-- Salvataggio automatico dopo ogni gara, con ripresa dal menu.
+- Dopo ogni gara il campionato si può salvare (e viene comunque salvato in automatico). Dal menu iniziale si carica una partita salvata e si riprende dalla gara successiva.
 
 ## 9. Interfaccia, grafica e audio
 
 ### Schermate
 
-Titolo → numero di giocatori → modalità → difficoltà → auto e colore (per ogni giocatore) → pista (solo gara singola) → gara → risultati → classifica e officina (campionato) → premiazione. Più pausa, opzioni e record sul giro.
+Titolo → numero di giocatori → modalità → difficoltà → auto e colore (per ogni giocatore) → pista (solo gara singola) → gara → risultati → classifica e officina (campionato) → premiazione. Più pausa, opzioni, record sul giro e, nel menu iniziale, caricamento di un campionato salvato.
+
+Ogni giocatore può scrivere il proprio nome (massimo 10 caratteri), da tastiera o da controller. Il nome compare in risultati, classifiche, record e salvataggi; in pista restano i marcatori P1-P4.
 
 ### Comandi
 

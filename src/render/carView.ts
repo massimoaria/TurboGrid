@@ -1,14 +1,15 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import type { CarId } from '../data/cars';
 import type { Livery } from '../data/drivers';
 import { HUD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
+import { drawShell } from './carShapes';
 import { createText } from './text';
 
 /** Largest visual angle of the front wheels (rad). */
 const WHEEL_ANGLE = 0.45;
 const TYRE = 0x17181c;
-const DARK = 0x24262c;
 
 function wheel(length: number, width: number): Graphics {
   return new Graphics()
@@ -50,7 +51,7 @@ export class CarView {
   private readonly notice: Text | null = null;
 
   /** `isPlayer` marks a human's car: outline and tag, so it stands out in the pack. */
-  constructor({ color, accent, code }: Livery, isPlayer: boolean) {
+  constructor({ color, accent, code }: Livery, model: CarId, isPlayer: boolean) {
     this.shadow = new Graphics()
       .roundRect(-19, -8.5, 38, 17, 5)
       .fill({ color: 0x000000, alpha: 0.3 });
@@ -84,29 +85,8 @@ export class CarView {
       this.body.addChild(rear, front);
     }
 
-    const shell = new Graphics()
-      // suspension arms
-      .rect(9.6, -6, 1.6, 12)
-      .fill(DARK)
-      .rect(-12.8, -5.5, 1.6, 11)
-      .fill(DARK)
-      // front and rear wings
-      .roundRect(16, -8.6, 3.6, 17.2, 1.2)
-      .fill(accent)
-      .roundRect(-20, -7.6, 4.4, 15.2, 1.2)
-      .fill(accent)
-      // floor, side pods, nose
-      .poly([-16, -3, -10, -3.4, -6, -5.6, 2, -5.6, 6, -3, 18, -1.5, 18, 1.5, 6, 3, 2, 5.6, -6, 5.6, -10, 3.4, -16, 3])
-      .fill(color)
-      .poly([-16, -0.9, 18, -0.6, 18, 0.6, -16, 0.9])
-      .fill({ color: accent, alpha: 0.9 })
-      // cockpit, helmet, halo
-      .ellipse(1, 0, 5, 2.7)
-      .fill(DARK)
-      .circle(0, 0, 2.2)
-      .fill(0xffe14d)
-      .ellipse(1.6, 0, 4.4, 2.9)
-      .stroke({ color: DARK, width: 0.8 });
+    const shell = new Graphics();
+    drawShell(shell, model, color, accent);
 
     this.brakeLight = new Graphics().roundRect(-21, -3, 2.4, 6, 1).fill(0xff2020);
     this.body.addChild(shell, this.brakeLight);

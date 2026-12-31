@@ -1,6 +1,5 @@
 import { Container, Graphics, type Text } from 'pixi.js';
 import type { FieldEntry } from '../ai/field';
-import type { AudioMode } from '../data/audio';
 import type { EngineId } from '../data/engines';
 import { START } from '../data/race';
 import { WORLD_WIDTH } from '../data/world';
@@ -17,8 +16,6 @@ export function centred(text: string, y: number, fontSize: number, color?: numbe
   node.anchor.set(0.5);
   return node;
 }
-
-const AUDIO_TEXT = { all: 'audioAll', effects: 'audioEffects', music: 'audioMusic', off: 'audioOff' } as const;
 
 /** What can be done during a pause. */
 export class PauseMenu {
@@ -39,14 +36,13 @@ export class PauseMenu {
     );
   }
 
-  update({ audio, engine }: Pick<Settings, 'audio' | 'engine'>): void {
-    this.audio.text = `M: ${audioText(audio)}`;
+  update({ music, engine }: Pick<Settings, 'music' | 'engine'>): void {
+    this.audio.text = `M: ${t('music')}, ${t(music > 0 ? 'on' : 'off')}`;
     this.engine.text = `N: ${engineText(engine)}`;
   }
 }
 
-export const audioText = (audio: AudioMode): string => `${t('sound')}, ${t(AUDIO_TEXT[audio])}`;
-export const engineText = (engine: EngineId): string => `${t('engine')}, ${t(engine)}`;
+const engineText = (engine: EngineId): string => `${t('engine')}, ${t(engine)}`;
 
 /** The five red lights of the start. */
 export class StartLights {
@@ -129,6 +125,7 @@ export function createResults(race: Race, field: readonly FieldEntry[]): Contain
       createText(String(place + 1), left + 28, y, 20, color),
       new Graphics().roundRect(left + 70, y + 4, 14, 16, 3).fill(entry.livery.color).stroke({ color: 0xffffff, width: 1, alpha: 0.6 }),
       createText(`${entry.livery.number}  ${entry.name}`, left + 98, y, 20, color),
+      createText(t(entry.model), left + 292, y + 3, 15, 0x9a9eab),
       createText(shown, left + 400, y, 20, color),
       createText(formatTime(entrant?.lap.best ?? null) + (bestLaps[index] === fastest ? ' ★' : ''), left + 540, y, 20, color),
       createText(gainedText(index - place), left + 700, y, 20, color),

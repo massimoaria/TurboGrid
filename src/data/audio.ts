@@ -1,9 +1,10 @@
 /** Mix levels (0..1). */
 export const AUDIO = {
   master: 0.8,
+  /** Levels at the default volume (8 out of 10). */
   effects: 0.75,
   music: 0.3,
-  /** Music level in the menus and during a pause, relative to normal. */
+  /** Music level during a pause, relative to normal. */
   pausedMusic: 0.35,
   playerEngine: 0.12,
   /** Engines of the opponents, at zero distance. */
@@ -21,11 +22,8 @@ export const AUDIO = {
   /** Wheels on sand, grass or gravel. */
   rumble: 0.35,
   /** Hits involving a player, and hits between opponents at zero distance. */
-  playerImpact: 0.9,
-  otherImpact: 0.4,
+  playerImpact: 1.3,
+  otherImpact: 0.6,
   /** Impact speed, above the lightest contact, that gives the loudest hit (u/s). */
   loudImpact: 170,
 };
-
-export const AUDIO_MODES = ['all', 'effects', 'music', 'off'] as const;
-export type AudioMode = (typeof AUDIO_MODES)[number];

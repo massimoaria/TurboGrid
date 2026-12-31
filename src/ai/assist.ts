@@ -1,6 +1,5 @@
 import { AI } from '../data/ai';
 import type { Assist } from '../data/difficulty';
-import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { clamp, mod } from '../sim/math';
 import type { Controller } from '../sim/race';
@@ -17,11 +16,10 @@ export function withAssist(
   assist: Assist,
   track: Track,
   line: RacingLine,
-  tuning: Tuning,
 ): Controller {
   if (assist.steering === 0 && assist.braking === 0) return controller;
   // Beginners do not follow the ideal line: a weaker aid also leaves them less margin.
-  const limits = speedProfile(line, tuning, 1.05 - 0.17 * assist.braking);
+  let limits: Float64Array | null = null;
 
   /** How much the driver is steering, 0..1, fading after they let go. */
   let engaged = 0;
@@ -33,7 +31,8 @@ export function withAssist(
       engaged = 0;
       return { ...command, throttle: 0 };
     }
-    const { car, position } = race.world.entrants[me]!;
+    const { car, position, tuning } = race.world.entrants[me]!;
+    limits ??= speedProfile(line, tuning, 1.05 - 0.17 * assist.braking);
     const speed = Math.hypot(car.vx, car.vy);
     const forward = Math.cos(car.heading) * position.sample.tx + Math.sin(car.heading) * position.sample.ty;
     // Going backwards or across the track on purpose: leave the driver alone.

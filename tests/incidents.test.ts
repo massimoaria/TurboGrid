@@ -83,7 +83,7 @@ describe('driving aids', () => {
       return { ...IDLE, throttle: 1, steer: late.length > 30 ? late.shift()! : 0 };
     };
   };
-  const base = (controller: Controller): Controller => withAssist(controller, DIFFICULTIES.base.assist, track, ideal, T);
+  const base = (controller: Controller): Controller => withAssist(controller, DIFFICULTIES.base.assist, track, ideal);
 
   it('at Base never drive for someone who does not steer', () => {
     expect(lapsIn(base(() => IDLE), 20)).toBeLessThanOrEqual(0);
@@ -98,13 +98,13 @@ describe('driving aids', () => {
 
   it('do nothing at the higher levels', () => {
     for (const id of ['advanced', 'pro', 'superPro'] as const) {
-      expect(withAssist(flatOut, DIFFICULTIES[id].assist, track, ideal, T)).toBe(flatOut);
+      expect(withAssist(flatOut, DIFFICULTIES[id].assist, track, ideal)).toBe(flatOut);
     }
   });
 
   it('never prevent the driver from steering the other way', () => {
     const left: Controller = () => ({ ...IDLE, throttle: 1, steer: -1 });
-    const helped = withAssist(left, DIFFICULTIES.base.assist, track, ideal, T);
+    const helped = withAssist(left, DIFFICULTIES.base.assist, track, ideal);
     const race = new Race(track, T, [{ controller: helped, coolDown: helped, human: true }], 3);
     for (let i = 0; i < 120 * 4; i++) race.step();
     expect(helped(race, 0).steer).toBeLessThan(0);

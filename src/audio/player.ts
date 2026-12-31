@@ -1,14 +1,13 @@
-import type { AudioMode } from '../data/audio';
 import type { EngineId } from '../data/engines';
 import type { Race, RaceEvent } from '../sim/race';
-import { GameAudio } from './audio';
+import { GameAudio, type Volumes } from './audio';
 
 /** Starts the sound at the player's first action, as browsers require, and stops it in the background. */
 export class AudioPlayer {
   private context: AudioContext | null = null;
   private audio: GameAudio | null = null;
 
-  constructor(private mode: AudioMode, private engine: EngineId) {
+  constructor(private volumes: Volumes, private engine: EngineId) {
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.unlock());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.context?.suspend();
@@ -18,17 +17,17 @@ export class AudioPlayer {
 
   /** Also worth calling when a controller button is pressed: some browsers accept it. */
   unlock(): void {
-    if (this.mode === 'off' && !this.context) return;
+    if (this.volumes.music + this.volumes.effects === 0 && !this.context) return;
     if (!this.context) {
       this.context = new AudioContext({ latencyHint: 'interactive' });
-      this.audio = new GameAudio(this.context, this.mode, this.engine);
+      this.audio = new GameAudio(this.context, this.volumes, this.engine);
     }
     if (this.context.state !== 'running') void this.context.resume();
   }
 
-  setMode(mode: AudioMode): void {
-    this.mode = mode;
-    this.audio?.setMode(mode);
+  setVolumes({ music, effects }: Volumes): void {
+    this.volumes = { music, effects };
+    this.audio?.setVolumes(this.volumes);
     this.unlock();
   }
 

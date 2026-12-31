@@ -33,7 +33,7 @@ const STYLE = `
 `;
 
 /** Development tool: edits the live tuning object. Returns the show/hide function. */
-export function createTuningPanel(tuning: Tuning): () => void {
+export function createTuningPanel(tuning: Tuning, onChange: () => void): () => void {
   const style = document.createElement('style');
   style.textContent = STYLE;
   document.head.append(style);
@@ -59,6 +59,7 @@ export function createTuningPanel(tuning: Tuning): () => void {
     };
     slider.addEventListener('input', () => {
       tuning[key] = Number(slider.value);
+      onChange();
       refresh();
     });
     // Give the keyboard back to the car, or arrows would move the slider.
@@ -86,6 +87,7 @@ export function createTuningPanel(tuning: Tuning): () => void {
   });
   button(t('tuningReset'), () => {
     Object.assign(tuning, DEFAULT_TUNING);
+    onChange();
     for (const refresh of refreshers) refresh();
   });
 

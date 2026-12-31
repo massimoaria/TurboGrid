@@ -19,7 +19,8 @@ export class SkidMarks {
   private readonly brush = new Graphics();
   private readonly previous = new Map<CarState, WheelPair>();
 
-  constructor(private readonly renderer: Renderer) {
+  /** `includes` selects the cars to follow: those on the bridge leave their marks on it. */
+  constructor(private readonly renderer: Renderer, private readonly includes: (index: number) => boolean) {
     this.view = new Sprite(this.texture);
   }
 
@@ -27,9 +28,9 @@ export class SkidMarks {
   update(cars: readonly CarState[]): void {
     this.brush.clear();
     let dirty = false;
-    for (const car of cars) {
+    for (const [index, car] of cars.entries()) {
       const onTarmac = car.surface === 'asphalt' || car.surface === 'curb';
-      if (!onTarmac || car.slide < SLIDE_MIN) {
+      if (!onTarmac || !this.includes(index) || car.slide < SLIDE_MIN) {
         this.previous.delete(car);
         continue;
       }

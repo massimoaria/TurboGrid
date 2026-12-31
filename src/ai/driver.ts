@@ -4,6 +4,7 @@ import type { Difficulty } from '../data/difficulty';
 import type { Personality } from '../data/drivers';
 import { INCIDENTS } from '../data/incidents';
 import { DRAFT, REFERENCE_LAPS } from '../data/race';
+import { isLoose } from '../data/surfaces';
 import { SIM_DT } from '../data/world';
 import type { Command } from '../sim/car';
 import { approach, clamp, mod, wrapAngle, wrapDistance } from '../sim/math';
@@ -17,6 +18,8 @@ interface AiOptions {
   lines: readonly RacingLine[];
   difficulty: Difficulty;
   personality: Personality;
+  /** Form of the day: 0 the best, 1 the worst. */
+  form: number;
   seed: number;
 }
 
@@ -34,9 +37,8 @@ export function createAiDriver(options: AiOptions): Controller {
   const aggression = clamp(difficulty.aggression * (0.6 + 0.8 * personality.aggression), 0, 1);
   // Everyone has good and bad days: without them, the grid order would decide the race.
   // The best form reaches the quota of the level, never more.
-  const badDay = rng();
-  const quota = difficulty.cornerQuota * (1 - difficulty.spread * badDay);
-  const cruise = difficulty.speedQuota * (1 - difficulty.spread * badDay);
+  const quota = difficulty.cornerQuota * (1 - difficulty.spread * options.form);
+  const cruise = difficulty.speedQuota * (1 - difficulty.spread * options.form);
   const mistakeRate = (difficulty.mistakesPerLap * (1.6 - 1.2 * personality.consistency)) / AI.mistakeLapTime;
   const firstShift = (lines[0] as RacingLine).shift;
   const shiftStep = (lines[1] as RacingLine).shift - firstShift;
@@ -148,11 +150,11 @@ export function createAiDriver(options: AiOptions): Controller {
 
   return (race, me): Command => {
     const { world } = race;
-    const { car, position, lap, fault } = world.entrants[me]!;
+    const { car, position, lap, fault, tuning } = world.entrants[me]!;
     if (!profiles) {
-      profiles = lines.map((line) => speedProfile(line, world.tuning, quota));
+      profiles = lines.map((line) => speedProfile(line, tuning, quota));
       const times = lines.map((line, k) =>
-        line.step.reduce((sum, step, i) => sum + step / Math.min(profiles![k]![i]!, world.tuning.topSpeed), 0),
+        line.step.reduce((sum, step, i) => sum + step / Math.min(profiles![k]![i]!, tuning.topSpeed * line.topSpeed[i]!), 0),
       );
       laneLoss = times.map((time) => time - Math.min(...times));
     }
@@ -198,7 +200,7 @@ export function createAiDriver(options: AiOptions): Controller {
     const drift = mistake?.kind === 'wide' ? 22 * mistake.side : 0;
     let aimLateral = clamp(lateralAt(progress + reach, shift) + drift, -halfWidth, halfWidth);
     if (mistake?.kind === 'off') aimLateral = mistake.side * (halfWidth + 60);
-    const steer = steerTowards(track, car, progress, reach, aimLateral, world.tuning);
+    const steer = steerTowards(track, car, progress, reach, aimLateral, tuning);
 
     // Pace: profile of the chosen path, adjusted by gap, mistakes and traffic.
     let pace = 1;
@@ -210,7 +212,7 @@ export function createAiDriver(options: AiOptions): Controller {
     if (mistake?.kind === 'late') pace *= 1.1;
     const planned = blend(profiles, progress + speed * 0.04, shift);
     // On the straights the limit is the engine: a slower pace is a share of what the car can do now.
-    const { topSpeed, boostTopSpeed } = world.tuning;
+    const { topSpeed, boostTopSpeed } = tuning;
     const reachable = topSpeed * (car.boostLeft > 0 ? boostTopSpeed : 1) * (1 + DRAFT.topSpeed * car.draft);
     const sought = Math.min(cruise * pace, 1);
     const straight = sought < 1 ? reachable * sought : Infinity;
@@ -227,16 +229,16 @@ export function createAiDriver(options: AiOptions): Controller {
       const side = wallLeft > wallRight ? -1 : 1;
       const pullOver = side * (Math.max(wallLeft, wallRight) - 14);
       return {
-        throttle: speed < 90 && car.surface !== 'grass' ? 1 : 0,
-        brake: car.surface === 'grass' ? 0.6 : speed > 200 ? 0.3 : 0,
-        steer: steerTowards(track, car, progress, reach, pullOver, world.tuning),
+        throttle: speed < 90 && !isLoose(car.surface) ? 1 : 0,
+        brake: isLoose(car.surface) ? 0.6 : speed > 200 ? 0.3 : 0,
+        steer: steerTowards(track, car, progress, reach, pullOver, tuning),
         boost: false,
       };
     }
 
     const boost = !mistake && wantsBoost(race, me, progress, speed, road);
     if (boost) {
-      const total = world.tuning.boostCharges;
+      const total = tuning.boostCharges;
       nextBoostAt = planBoost(total - car.boostCharges + 1, total);
     }
     return { throttle, brake, steer, boost };

@@ -52,7 +52,14 @@ export function impactStrength(impact: number): number {
   return clamp(0.4 + 0.6 * Math.sqrt(Math.max(0, impact - 25) / AUDIO.loudImpact), 0, 1);
 }
 
-/** A hit: a low thud, a crunch and, against a wall, a metallic ring with some scraping. */
+/** Resonances of bent sheet metal (Hz): unrelated to each other, or it would ring like a bell. */
+const METAL = [870, 1390, 2130, 3170, 4480, 6350];
+const WALL_METAL = [640, 1130, 1870, 2690, 3910, 5570];
+
+/**
+ * A hit between metal bodies: several tiny blows close together, each shaking the sheet metal,
+ * with a dry crunch. No low pure tone, which would sound like a drum. Walls add some scraping.
+ */
 export function playImpact(
   context: BaseAudioContext,
   output: AudioNode,
@@ -63,34 +70,27 @@ export function playImpact(
   const bus = new StereoPannerNode(context, { pan });
   bus.connect(output);
   const level = volume * strength;
-  const fading = (gain: number, length: number): GainNode => {
-    const node = new GainNode(context, { gain });
-    node.gain.setValueAtTime(gain, now);
-    node.gain.exponentialRampToValueAtTime(0.0008, now + length);
-    node.connect(bus);
-    return node;
-  };
-  const crackle = (type: BiquadFilterType, frequency: number, gain: number, length: number): void => {
+  /** A burst of noise through a filter: the sharper the filter, the more it rings. */
+  const burst = (type: BiquadFilterType, frequency: number, Q: number, gain: number, start: number, length: number): void => {
     const source = new AudioBufferSourceNode(context, { buffer: noise });
-    source.connect(new BiquadFilterNode(context, { type, frequency, Q: 0.8 })).connect(fading(gain, length));
-    source.start(now, Math.random() * 0.4, length);
+    const envelope = new GainNode(context, { gain: 0 });
+    envelope.gain.setValueAtTime(gain, start);
+    envelope.gain.exponentialRampToValueAtTime(0.0008, start + length);
+    source.connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(envelope).connect(bus);
+    source.start(start, Math.random() * 0.4, length);
   };
 
-  const thud = new OscillatorNode(context, { frequency: 170 });
-  thud.frequency.setValueAtTime(wall ? 150 : 190, now);
-  thud.frequency.exponentialRampToValueAtTime(48, now + 0.14);
-  thud.connect(fading(level, 0.2 + 0.12 * strength));
-  thud.start(now);
-  thud.stop(now + 0.35);
-
-  crackle('bandpass', 1500, level * 1.1, 0.07 + 0.09 * strength);
-  if (wall) crackle('highpass', 2800, level * 0.35, 0.18 + 0.25 * strength);
-  // Unrelated overtones: struck metal, not a musical note.
-  for (const frequency of wall ? [410, 655, 1130, 1790] : [560, 930]) {
-    const ring = new OscillatorNode(context, { type: 'triangle', frequency: frequency * (0.96 + 0.08 * Math.random()) });
-    const length = wall ? 0.3 : 0.1;
-    ring.connect(fading(level * 0.16, length));
-    ring.start(now);
-    ring.stop(now + length);
+  const blows = 2 + Math.round(3 * strength);
+  for (let blow = 0; blow < blows; blow++) {
+    const start = now + (blow === 0 ? 0 : 0.012 + blow * 0.022 + Math.random() * 0.016);
+    const force = level * 0.72 ** blow;
+    burst('highpass', 1500, 0.7, force * 0.75, start, 0.03 + 0.03 * strength);
+    (wall ? WALL_METAL : METAL).forEach((frequency, i) => {
+      const detuned = frequency * (0.93 + 0.14 * Math.random());
+      burst('bandpass', detuned, 16, force * (2.6 - 0.22 * i), start, (0.07 + 0.13 * strength) * (wall ? 1.3 : 1));
+    });
   }
+  // The weight of the cars: short and without a pitch.
+  burst('lowpass', 420, 0.5, level * 0.9, now, 0.05);
+  if (wall) burst('bandpass', 3600, 1.2, level * 0.45, now + 0.03, 0.16 + 0.24 * strength);
 }

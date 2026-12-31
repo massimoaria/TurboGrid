@@ -1,11 +1,11 @@
 # Stato del progetto
 
-**Fase attuale:** 3 (Più giocatori), completata nel codice. **In attesa della prova dell'utente** con almeno due persone: non iniziare la fase 4 prima della conferma.
-Fase 2 (Gara) approvata il 31/12/2026.
-Fase 1 (Guida) approvata dall'utente il 31/12/2026.
+**Fase attuale:** 4 (Contenuti), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 5 prima della conferma.
+Fasi 1, 2 e 3 approvate dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Schermata di ingresso: Spazio (WASD), Invio (frecce) o A/✕ (controller) per entrare, di nuovo per essere pronti; si parte quando lo sono tutti. Su/giù difficoltà (anche 1-5), destra/sinistra aiuti del singolo giocatore, L o Y giri, Esc o B indietro, M audio, N motore.
-In gara: Esc/Start pausa; in pausa o alla fine R/Y altra gara, Q/B schermata di ingresso. Da soli R/Y ricomincia sempre. T pannello di regolazione (solo in sviluppo).
+Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche record e opzioni.
+Menu: su/giù e destra/sinistra (frecce, WASD o controller), Spazio, Invio o A/✕ conferma, Esc o B/○ indietro. M musica, N motore.
+In gara: Esc/Start pausa; in pausa o alla fine R/Y altra gara, Q/B menu. Da soli R/Y ricomincia sempre. T pannello di regolazione (solo in sviluppo).
 
 Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
@@ -40,7 +40,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Muri a distanza fissa dalla linea centrale (`runoff` nella pista): l'interno della pista non è più raggiungibile.
 - L'IA usa solo il comando `{ throttle, brake, steer, boost }`. Il suo profilo di velocità contiene curve e frenate ma non l'accelerazione: quella la decide la fisica, altrimenti il pilota si tratterrebbe durante boost e scia.
 - **Difficoltà rifatta** dopo la prova dell'utente (suo miglior giro 12,58, vicino al passo del vecchio livello Base): i livelli agiscono anche sui rettilinei, il passo dei piloti è più vario ai livelli bassi e l'IA aspetta chi resta indietro. Valori in `data/difficulty.ts`. Si parte da Base.
-- Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s, Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
+- Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s (prima della modifica della fase 4), Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
 - **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; ognuno sceglie i propri nella schermata di ingresso. Modificano solo il comando, non la fisica. L'aiuto allo sterzo si attiva solo quando il giocatore sterza dalla parte giusta e svanisce in 1 s: prima guidava da solo (nota dell'utente). Regolazione: `assistFade` in `data/ai.ts` e `steering` in `data/difficulty.ts`.
 - **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
 
@@ -55,13 +55,25 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Controller scollegato:** pausa. Il primo pulsante premuto su un controller libero restituisce l'auto al giocatore, poi Start riprende.
 - **Urti e derapate** (`audio/contactSounds.ts`): prima erano quasi inudibili, perché tarati su valori che in gara non si raggiungono, e alcuni urti contro il giocatore non suonavano. Ora tarati sui valori misurati nelle gare. Volumi in `data/audio.ts`.
 
+- **Auto** (`data/cars.ts`): da punti a moltiplicatori con `CAR_EFFECT`; ogni auto in gara ha la propria `tuning`. Effetti rivisti con il simulatore: ±7,5% velocità, ±12% accelerazione e freni, ±11% tenuta (la tenuta contava troppo). I modelli dell'IA si estraggono a ogni gara.
+- **Piste** (`data/tracks/circuits.ts`): contorni di rettilinei e curve, trasformati in spline da `shape.ts`. `sim/validateTrack.ts` controlla schermo, sovrapposizioni, raggi e griglia.
+- **Ponte:** ogni auto viene cercata solo vicino alla sua ultima posizione, quindi resta sulla propria strada; due auto lontane lungo il giro non si toccano anche se sovrapposte sullo schermo.
+- **Base rallentato in curva** (66% invece di 75%): sulle piste più tortuose il principiante simulato arrivava 9°, ora fra il 2° e il 5° posto.
+- **Griglia dell'IA:** chi è più in forma parte tendenzialmente dietro (`GRID_CHANCE`).
+- **Colori:** il giocatore sceglie fra i 12 dei piloti; il pilota con quel colore resta fuori.
+- **Nomi dei giocatori** (richiesta dell'utente): riga "Nome" del garage. Si scrive da tastiera oppure lettera per lettera con il controller.
+- **Urti metallici** (nota dell'utente: "un bong"): via il tono grave, ora colpi ravvicinati di lamiera fra 800 e 7000 Hz.
+- **Campionato** (fase 5): l'utente vuole salvare alla fine di ogni gara e caricare la partita dal menu iniziale.
+
 ## Problemi aperti
+
+- **Toro al limite basso** dell'obiettivo (8% delle vittorie; gli altri 13-22%). 360 gare a Pro con seed diversi per pista. Da rivedere in fase 7.
+- Riassegnazione dei tasti non ancora presente: fase 7, con le altre opzioni.
 
 - L'audio è stato misurato, non ascoltato: timbro e volumi li giudica l'utente. Manca ancora il pubblico.
 - Alcuni browser non attivano l'audio con il solo controller: serve un tasto o un clic.
 - La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
-- **Chi parte in pole vince troppo spesso fra le IA** (50-60% delle gare sull'Ovale, oltre 80% a Super Pro): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
-- Le zone bagnate e di ghiaia hanno già la fisica ma nessuna pista le usa: arrivano con le piste della fase 4.
+- **Chi parte in pole vince ancora circa il 60% delle gare fra sole IA** (Pro, tutte le piste). Da riprendere in fase 7.
 - Partite a 2-4 provate solo con comandi simulati, un controller vero alla volta.
 
 - Controller Xbox provato dall'utente: funziona.

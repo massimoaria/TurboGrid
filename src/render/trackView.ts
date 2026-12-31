@@ -1,30 +1,17 @@
 import { Container, Graphics } from 'pixi.js';
 import { createRng } from '../core/rng';
-import { CURB_WIDTH, HUD_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
+import { CURB_WIDTH, HUD_HEIGHT, WALL_THICKNESS, WORLD_HEIGHT, WORLD_WIDTH } from '../data/world';
 import { locate, type Track, type TrackSample } from '../sim/track';
+import { THEMES, type Theme } from './themes';
 
-const COLORS = {
-  ground: 0xd9a566,
-  groundDark: 0xc48f52,
-  groundLight: 0xe8bb80,
-  asphalt: 0x45464d,
-  racingLine: 0x2c2d33,
-  edge: 0xf4f1ea,
-  curbA: 0xd8322a,
-  curbB: 0xf6f3ec,
-  shadow: 0x3a2412,
-  wall: 0xefece4,
-  wallAlt: 0x3d6fb0,
-  rock: 0xa8734a,
-  rockLight: 0xc58e62,
-  cactus: 0x4f8a4a,
-  cactusLight: 0x74ad63,
-};
 /** Samples per curb block. */
 const CURB_BLOCK = 2;
 /** Samples per wall block. */
 const WALL_BLOCK = 5;
-const WALL_THICKNESS = 6;
+const SHADOW = 0x000000;
+const WET = 0x6fb4e8;
+/** Samples between two lamps. */
+const LAMP_EVERY = 22;
 
 type Side = 1 | -1;
 
@@ -32,69 +19,118 @@ function edge(s: TrackSample, offset: number): [number, number] {
   return [s.x - s.ty * offset, s.y + s.tx * offset];
 }
 
-/** Closed band following the track between two lateral offsets. */
-function band(track: Track, from: (s: TrackSample) => number, to: (s: TrackSample) => number): number[] {
-  const first = track.samples[0] as TrackSample;
-  const ring = [...track.samples, first];
-  return [
-    ...ring.flatMap((s) => edge(s, from(s))),
-    ...ring.reverse().flatMap((s) => edge(s, to(s))),
-  ];
+type Offset = (s: TrackSample) => number;
+
+/** Band following a run of samples between two lateral offsets. */
+function band(run: readonly TrackSample[], from: Offset, to: Offset): number[] {
+  return [...run.flatMap((s) => edge(s, from(s))), ...[...run].reverse().flatMap((s) => edge(s, to(s)))];
 }
 
-function drawGround(g: Graphics, rng: () => number): void {
-  g.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(COLORS.ground);
+/** Runs of consecutive samples that satisfy a condition, each with one more sample to close the gap. */
+function runs(samples: readonly TrackSample[], test: (s: TrackSample) => boolean): TrackSample[][] {
+  const n = samples.length;
+  const start = samples.findIndex((s, i) => test(s) && !test(samples[(i - 1 + n) % n] as TrackSample));
+  if (start < 0) return samples.length > 0 && test(samples[0] as TrackSample) ? [[...samples, samples[0] as TrackSample]] : [];
+  const out: TrackSample[][] = [];
+  let run: TrackSample[] | null = null;
+  for (let k = 0; k <= n; k++) {
+    const s = samples[(start + k) % n] as TrackSample;
+    if (k < n && test(s)) {
+      if (!run) out.push((run = []));
+      run.push(s);
+    } else if (run) {
+      run.push(s);
+      run = null;
+    }
+  }
+  return out;
+}
+
+function drawGround(g: Graphics, theme: Theme, rng: () => number): void {
+  g.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(theme.ground);
   for (let i = 0; i < 90; i++) {
     g.ellipse(rng() * WORLD_WIDTH, rng() * WORLD_HEIGHT, 40 + rng() * 130, 12 + rng() * 30).fill({
-      color: rng() > 0.5 ? COLORS.groundDark : COLORS.groundLight,
+      color: rng() > 0.5 ? theme.groundDark : theme.groundLight,
       alpha: 0.18,
     });
   }
   for (let i = 0; i < 1400; i++) {
     g.circle(rng() * WORLD_WIDTH, rng() * WORLD_HEIGHT, 0.8 + rng() * 1.4).fill({
-      color: COLORS.groundDark,
+      color: theme.groundDark,
       alpha: 0.55,
     });
   }
 }
 
-function drawCurbs(g: Graphics, track: Track): void {
-  const n = track.samples.length;
-  for (let i = 0; i < n; i++) {
-    const a = track.samples[i] as TrackSample;
-    const b = track.samples[(i + 1) % n] as TrackSample;
+function drawCurbs(g: Graphics, run: readonly TrackSample[], theme: Theme): void {
+  for (let i = 0; i + 1 < run.length; i++) {
+    const a = run[i] as TrackSample;
+    const b = run[i + 1] as TrackSample;
     if (!a.curb) continue;
-    const color = Math.floor(i / CURB_BLOCK) % 2 === 0 ? COLORS.curbA : COLORS.curbB;
+    const color = Math.floor(i / CURB_BLOCK) % 2 === 0 ? theme.curbA : theme.curbB;
     for (const side of [1, -1] as Side[]) {
-      const [inA, inB] = [a.halfWidth - 1, b.halfWidth - 1];
-      g.poly([
-        ...edge(a, side * inA),
-        ...edge(b, side * inB),
-        ...edge(b, side * (inB + CURB_WIDTH + 1)),
-        ...edge(a, side * (inA + CURB_WIDTH + 1)),
-      ]).fill(color);
+      g.poly(band([a, b], (s) => side * (s.halfWidth - 1), (s) => side * (s.halfWidth + CURB_WIDTH))).fill(color);
     }
   }
 }
 
-function drawWalls(g: Graphics, track: Track): void {
-  const n = track.samples.length;
-  const sides: [Side, (s: TrackSample) => number][] = [
+function drawWalls(g: Graphics, run: readonly TrackSample[], theme: Theme): void {
+  const sides: [Side, Offset][] = [
     [-1, (s) => s.wallLeft],
     [1, (s) => s.wallRight],
   ];
   for (const [side, wall] of sides) {
-    g.poly(band(track, (s) => side * wall(s) + 3, (s) => side * (wall(s) + WALL_THICKNESS) + 3)).fill({
-      color: COLORS.shadow,
-      alpha: 0.35,
-    });
-    g.poly(band(track, (s) => side * wall(s), (s) => side * (wall(s) + WALL_THICKNESS))).fill(COLORS.wall);
-    for (let i = 0; i < n; i += WALL_BLOCK * 2) {
-      const block = Array.from({ length: WALL_BLOCK + 1 }, (_, k) => track.samples[(i + k) % n] as TrackSample);
-      g.poly([
-        ...block.flatMap((s) => edge(s, side * wall(s))),
-        ...block.reverse().flatMap((s) => edge(s, side * (wall(s) + WALL_THICKNESS))),
-      ]).fill(COLORS.wallAlt);
+    g.poly(band(run, (s) => side * wall(s) + 3, (s) => side * (wall(s) + WALL_THICKNESS) + 3)).fill({ color: SHADOW, alpha: 0.28 });
+    g.poly(band(run, (s) => side * wall(s), (s) => side * (wall(s) + WALL_THICKNESS))).fill(theme.wall);
+    for (let i = 0; i + 1 < run.length; i += WALL_BLOCK * 2) {
+      const block = run.slice(i, i + WALL_BLOCK + 1);
+      g.poly(band(block, (s) => side * wall(s), (s) => side * (wall(s) + WALL_THICKNESS))).fill(theme.wallAlt);
+    }
+  }
+}
+
+/** Road, ground beside it, curbs and walls along a run of samples. */
+function drawRoad(g: Graphics, run: readonly TrackSample[], theme: Theme): void {
+  g.poly(band(run, (s) => -s.wallLeft, (s) => s.wallRight)).fill(theme.groundDark);
+  for (const [k, side] of [[0, -1], [1, 1]] as const) {
+    const wall: Offset = (s) => side * (side < 0 ? s.wallLeft : s.wallRight);
+    for (const part of runs(run, (s) => s.ground[k] === 'gravel')) g.poly(band(part, (s) => side * s.halfWidth, wall)).fill(theme.gravel);
+  }
+  drawWalls(g, run, theme);
+  drawCurbs(g, run, theme);
+  g.poly(band(run, (s) => -s.halfWidth, (s) => s.halfWidth)).fill(theme.asphalt);
+  for (const [width, alpha] of [
+    [30, 0.18],
+    [16, 0.22],
+  ] as const) {
+    g.poly(band(run, () => -width, () => width)).fill({ color: theme.racingLine, alpha });
+  }
+  for (const [k, side] of [[0, -1], [1, 1]] as const) drawWet(g, run, k, side);
+  for (const side of [1, -1] as Side[]) {
+    g.poly(band(run, (s) => side * (s.halfWidth - 4), (s) => side * (s.halfWidth - 1))).fill(theme.edge);
+  }
+}
+
+/** Wet asphalt: a bluish sheen with ripples, so it does not rely on colour alone. */
+function drawWet(g: Graphics, run: readonly TrackSample[], k: 0 | 1, side: Side): void {
+  for (const part of runs(run, (s) => s.road[k] === 'wet')) {
+    g.poly(band(part, () => 0, (s) => side * (s.halfWidth - 4))).fill({ color: WET, alpha: 0.34 });
+    for (let i = 2; i + 3 < part.length; i += 4) {
+      const lateral = side * (8 + ((i * 37) % 40));
+      const [ax, ay] = edge(part[i] as TrackSample, lateral);
+      const [bx, by] = edge(part[i + 2] as TrackSample, lateral + 5);
+      g.moveTo(ax, ay).lineTo(bx, by).stroke({ color: 0xffffff, width: 2.5, alpha: 0.5, cap: 'round' });
+    }
+  }
+}
+
+function drawLamps(g: Graphics, run: readonly TrackSample[], colors: readonly number[]): void {
+  for (let i = 0; i < run.length; i += LAMP_EVERY) {
+    const s = run[i] as TrackSample;
+    const color = colors[(i / LAMP_EVERY) % colors.length] as number;
+    for (const [x, y] of [edge(s, -s.wallLeft - 3), edge(s, s.wallRight + 3)]) {
+      for (const [r, alpha] of [[46, 0.06], [28, 0.1], [14, 0.2]] as const) g.circle(x, y, r).fill({ color, alpha });
+      g.circle(x, y, 3.5).fill(0xffffff);
     }
   }
 }
@@ -115,54 +151,22 @@ function drawStartLine(g: Graphics, track: Track): void {
   }
 }
 
-function drawScenery(g: Graphics, track: Track, rng: () => number): void {
-  let placed = 0;
-  for (let tries = 0; tries < 900 && placed < 46; tries++) {
-    const x = 20 + rng() * (WORLD_WIDTH - 40);
-    const y = HUD_HEIGHT + 20 + rng() * (WORLD_HEIGHT - HUD_HEIGHT - 40);
+function drawScenery(g: Graphics, track: Track, theme: Theme, rng: () => number): void {
+  const placed: [number, number][] = [];
+  for (let tries = 0; tries < 2500 && placed.length < theme.count; tries++) {
+    const x = theme.room * 0.6 + rng() * (WORLD_WIDTH - theme.room * 1.2);
+    const y = HUD_HEIGHT + theme.room * 0.6 + rng() * (WORLD_HEIGHT - HUD_HEIGHT - theme.room * 1.2);
     const near = locate(track, x, y);
     const wall = near.lateral > 0 ? near.sample.wallRight : near.sample.wallLeft;
-    if (Math.abs(near.lateral) < wall + 30) continue;
-    placed++;
-    const r = 6 + rng() * 9;
-    if (rng() > 0.45) {
-      g.ellipse(x + r * 0.5, y + r * 0.6, r * 1.15, r * 0.85).fill({ color: COLORS.shadow, alpha: 0.3 });
-      g.ellipse(x, y, r * 1.1, r * 0.85).fill(COLORS.rock);
-      g.ellipse(x - r * 0.25, y - r * 0.22, r * 0.6, r * 0.4).fill(COLORS.rockLight);
-    } else {
-      g.circle(x + r * 0.5, y + r * 0.6, r).fill({ color: COLORS.shadow, alpha: 0.3 });
-      g.star(x, y, 9, r, r * 0.72).fill(COLORS.cactus);
-      g.star(x, y, 9, r * 0.6, r * 0.4).fill(COLORS.cactusLight);
-    }
+    if (Math.hypot(near.sample.x - x, near.sample.y - y) < wall + theme.room) continue;
+    if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < theme.room * 1.35)) continue;
+    placed.push([x, y]);
+    theme.scenery(g, x, y, rng);
   }
 }
 
-/** Static background: drawn once and kept as a texture. */
-export function createTrackView(track: Track): Container {
-  const rng = createRng(1);
-  const g = new Graphics();
-  drawGround(g, rng);
-  drawScenery(g, track, rng);
-  g.poly(band(track, (s) => -s.wallLeft, (s) => s.wallRight)).fill({
-    color: COLORS.groundDark,
-    alpha: 0.6,
-  });
-  drawWalls(g, track);
-  drawCurbs(g, track);
-  g.poly(band(track, (s) => -s.halfWidth, (s) => s.halfWidth)).fill(COLORS.asphalt);
-  for (const [width, alpha] of [
-    [30, 0.18],
-    [16, 0.22],
-  ] as const) {
-    g.poly(band(track, () => -width, () => width)).fill({ color: COLORS.racingLine, alpha });
-  }
-  for (const side of [1, -1] as Side[]) {
-    g.poly(
-      band(track, (s) => side * (s.halfWidth - 4), (s) => side * (s.halfWidth - 1)),
-    ).fill(COLORS.edge);
-  }
-  drawStartLine(g, track);
-
+/** Draws once and keeps the result as a texture. */
+function bake(g: Graphics): Container {
   const view = new Container();
   // Clip what is drawn across the edges, or it would show in the letterbox bars.
   const clip = new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(0xffffff);
@@ -170,4 +174,36 @@ export function createTrackView(track: Track): Container {
   view.addChild(g, clip);
   view.cacheAsTexture({ resolution: Math.min(2, window.devicePixelRatio || 1), antialias: true });
   return view;
+}
+
+export interface TrackView {
+  ground: Container;
+  /** Drawn above the cars that pass below it. */
+  bridge: Container | null;
+}
+
+/** Static background, and the bridge if the track has one. */
+export function createTrackView(track: Track): TrackView {
+  const theme = THEMES[track.theme];
+  const rng = createRng(1);
+  const g = new Graphics();
+  drawGround(g, theme, rng);
+  drawScenery(g, track, theme, rng);
+  const loop = [...track.samples, track.samples[0] as TrackSample];
+  const [deck] = runs(track.samples, (s) => s.level > 0);
+  // The part under the bridge is drawn last, or the ground of the ramps would cover it.
+  if (deck) {
+    drawRoad(g, deck, theme);
+    for (const run of runs(track.samples, (s) => s.level === 0)) drawRoad(g, run, theme);
+  } else drawRoad(g, loop, theme);
+  drawStartLine(g, track);
+  if (theme.lamps) drawLamps(g, track.samples, theme.lamps);
+  if (!deck) return { ground: bake(g), bridge: null };
+
+  const b = new Graphics();
+  // The shadow is widest in the middle, where the bridge is highest.
+  const height = (s: TrackSample): number => 16 * Math.sin((Math.PI * deck.indexOf(s)) / (deck.length - 1));
+  b.poly(band(deck, (s) => -s.wallLeft, (s) => s.wallRight + WALL_THICKNESS + height(s))).fill({ color: SHADOW, alpha: 0.35 });
+  drawRoad(b, deck, theme);
+  return { ground: bake(g), bridge: bake(b) };
 }

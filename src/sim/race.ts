@@ -1,8 +1,10 @@
+import { CARS, type CarStats } from '../data/cars';
 import { INCIDENTS } from '../data/incidents';
 import { RACE, START } from '../data/race';
 import type { Tuning } from '../data/tuning';
 import { SIM_DT } from '../data/world';
 import { IDLE, type Command } from './car';
+import { isLoose } from '../data/surfaces';
 import type { Track } from './track';
 import { World, type FaultKind, type SimEvent } from './world';
 
@@ -12,6 +14,8 @@ export type Controller = (race: Race, car: number) => Command;
 export interface Participant {
   controller: Controller;
   human: boolean;
+  /** Car model; the standard one if missing. */
+  stats?: CarStats;
   /** Takes over after the finish line, so finished cars do not stop on track. */
   coolDown: Controller;
   /** Breakdowns to come, by distance raced (share of the race). */
@@ -67,7 +71,7 @@ export class Race {
     this.time = -RACE.countdown - extraHold;
     this.players = participants.flatMap(({ human }, i) => (human ? [i] : []));
     this.heldUntil = participants.map(() => 0);
-    this.world = new World(track, tuning, participants.length);
+    this.world = new World(track, tuning, participants.map(({ stats }) => stats ?? CARS.lince));
     this.finishTimes = participants.map(() => null);
     this.standings = participants.map((_, i) => i);
     this.nextFault = participants.map(() => 0);
@@ -133,7 +137,7 @@ export class Race {
     if (!entrant.fault) return command;
     // The engine no longer pushes above the limp speed: the car just rolls down to it.
     const speed = Math.hypot(entrant.car.vx, entrant.car.vy);
-    const powered = speed < this.world.tuning.topSpeed * INCIDENTS.limpSpeed;
+    const powered = speed < entrant.tuning.topSpeed * INCIDENTS.limpSpeed;
     return { ...command, throttle: powered ? command.throttle : 0, boost: false };
   }
 
@@ -150,7 +154,7 @@ export class Race {
         return;
       }
       fault.left -= SIM_DT;
-      const stopped = car.surface === 'grass' && Math.hypot(car.vx, car.vy) < 8;
+      const stopped = isLoose(car.surface) && Math.hypot(car.vx, car.vy) < 8;
       if (fault.kind === 'retirement' && (stopped || fault.left <= 0)) {
         Object.assign(car, { vx: 0, vy: 0, yawRate: 0, boostLeft: 0, slide: 0, braking: false });
         entrant.out = true;

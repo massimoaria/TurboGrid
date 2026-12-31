@@ -2,62 +2,80 @@ import { describe, expect, it } from 'vitest';
 import { withAssist } from '../src/ai/assist';
 import { impactStrength } from '../src/audio/contactSounds';
 import { squealAmount } from '../src/audio/audio';
-import { Lobby, type DeviceId } from '../src/core/lobby';
+import { Lobby, type DeviceId, type MenuAction } from '../src/core/lobby';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { CAR_COUNT, START } from '../src/data/race';
 import { DEFAULT_TUNING as T } from '../src/data/tuning';
 import { createField } from '../src/ai/field';
 import { IDLE } from '../src/sim/car';
 import { Race, type Controller } from '../src/sim/race';
-import type { Settings } from '../src/storage/settings';
+import { loadSettings, type Settings } from '../src/storage/settings';
 import { autopilot } from './autopilot';
 import { createRace, lines, runToEnd, track } from './raceHelpers';
 
-const newSettings = (): Settings => ({ difficulty: 'base', laps: 5, aids: [true, true, true, true], audio: 'all', engine: 'v6' });
+const newSettings = (): Settings => loadSettings({ getItem: () => null, setItem: () => undefined });
 const driver: Controller = (race, i) => autopilot(race.world, i);
 
-describe('lobby', () => {
+describe('garage', () => {
+  const press = (lobby: Lobby, device: DeviceId, ...actions: MenuAction[]) => actions.map((a) => lobby.press(device, a)).at(-1);
+
   it('starts only when everyone who joined is ready', () => {
     const lobby = new Lobby(newSettings());
-    expect(lobby.press('wasd', 'confirm')).toBe(false);
-    expect(lobby.press('pad0', 'confirm')).toBe(false);
-    expect(lobby.press('wasd', 'confirm')).toBe(false);
-    expect(lobby.press('pad0', 'confirm')).toBe(true);
+    expect(press(lobby, 'wasd', 'confirm')).toBeNull();
+    expect(press(lobby, 'pad0', 'confirm')).toBeNull();
+    expect(press(lobby, 'wasd', 'confirm')).toBeNull();
+    expect(press(lobby, 'pad0', 'confirm')).toBe('go');
     expect(lobby.players.map((p) => p.device)).toEqual(['wasd', 'pad0']);
   });
 
   it('takes four players at most, one per device', () => {
     const lobby = new Lobby(newSettings());
-    for (const d of ['wasd', 'arrows', 'pad0', 'pad1', 'pad2'] as DeviceId[]) lobby.press(d, 'confirm');
+    for (const d of ['wasd', 'arrows', 'pad0', 'pad1', 'pad2'] as DeviceId[]) press(lobby, d, 'confirm');
     expect(lobby.players.map((p) => p.device)).toEqual(['wasd', 'arrows', 'pad0', 'pad1']);
   });
 
   it('lets players step back, and drops missing controllers', () => {
     const lobby = new Lobby(newSettings());
-    lobby.press('arrows', 'confirm');
-    lobby.press('pad3', 'confirm');
-    lobby.press('arrows', 'confirm');
-    lobby.keyboardBack();
-    expect(lobby.players[0]).toEqual({ device: 'arrows', ready: false });
-    lobby.keyboardBack();
+    press(lobby, 'arrows', 'confirm');
+    press(lobby, 'pad3', 'confirm');
+    press(lobby, 'arrows', 'confirm', 'back');
+    expect(lobby.players[0]).toMatchObject({ device: 'arrows', ready: false });
+    press(lobby, 'arrows', 'back');
     expect(lobby.players.map((p) => p.device)).toEqual(['pad3']);
     lobby.keepConnected(() => false);
     expect(lobby.players).toEqual([]);
-    expect(lobby.press('wasd', 'back')).toBe(false);
+    expect(press(lobby, 'wasd', 'back')).toBe('leave');
   });
 
-  it('has individual aids and shared race choices', () => {
+  it('gives each player their own car, colour and aids', () => {
     const settings = newSettings();
     const lobby = new Lobby(settings);
-    lobby.press('wasd', 'confirm');
-    lobby.press('pad0', 'confirm');
-    lobby.press('pad0', 'left');
-    expect(settings.aids).toEqual([true, false, true, true]);
-    lobby.press('pad0', 'down');
-    expect(settings.difficulty).toBe('base');
-    lobby.press('pad0', 'up');
-    lobby.press('pad0', 'laps');
-    expect(settings).toMatchObject({ difficulty: 'intermediate', laps: 10 });
+    press(lobby, 'wasd', 'confirm');
+    press(lobby, 'pad0', 'confirm', 'right', 'down', 'right', 'down', 'left');
+    expect(settings.players[0]).toEqual(newSettings().players[0]);
+    expect(settings.players[1]).toMatchObject({ car: 'cometa', aids: false });
+    for (let i = 0; i < 30; i++) {
+      press(lobby, 'wasd', 'down', 'right', 'up');
+      expect(new Set(settings.players.map((p) => p.color)).size).toBe(4);
+    }
+  });
+
+  it('lets players write their name with keys or controller', () => {
+    const settings = newSettings();
+    const lobby = new Lobby(settings);
+    expect(lobby.type('x')).toBe(false);
+    press(lobby, 'wasd', 'confirm', 'up', 'confirm');
+    for (const key of [' ', 'd', 'a', 'w', 'Shift', 'è', '!', 'Backspace', ' ', 'Enter']) expect(lobby.type(key)).toBe(true);
+    expect(settings.players[0]!.name).toBe('DAW');
+    expect(lobby.type('x')).toBe(false);
+    expect(lobby.players[0]!.ready).toBe(false);
+
+    press(lobby, 'pad0', 'confirm', 'up', 'confirm', 'up', 'up', 'right', 'down', 'right', 'left', 'right', 'confirm');
+    expect(settings.players[1]!.name).toBe('B A');
+    for (let i = 0; i < 20; i++) press(lobby, 'pad0', ...(i === 0 ? (['up', 'confirm'] as const) : (['right'] as const)));
+    expect(settings.players[1]!.name).toHaveLength(10);
+    // Whoever is writing is not ready, and nobody can start.
+    expect(press(lobby, 'wasd', 'confirm')).toBeNull();
   });
 });
 
@@ -69,6 +87,17 @@ describe('races with 2 to 4 players', () => {
     runToEnd(race);
     expect(race.phase).toBe('over');
     for (const i of race.players) expect(race.finishTimes[i]).not.toBeNull();
+  });
+
+  it('shows the chosen names, cars and colours', () => {
+    const humans = [
+      { controller: driver, model: 'toro', color: 7, name: 'ANNA' },
+      { controller: driver, model: 'falco', color: 3, name: '' },
+    ] as const;
+    const field = createField({ track, lines, difficulty: DIFFICULTIES.base, seed: 3, humans });
+    expect(field.slice(-2).map((f) => [f.name, f.model])).toEqual([['ANNA', 'toro'], ['P2', 'falco']]);
+    expect(new Set(field.map((f) => f.livery.color)).size).toBe(CAR_COUNT);
+    expect(new Set(field.map((f) => f.livery.number)).size).toBe(CAR_COUNT);
   });
 
   it('gives each player a different colour from everyone else', () => {
@@ -99,7 +128,7 @@ describe('start lights', () => {
     // Checked early: later the cars behind would push the one standing still.
     // Revving during the countdown is fine, if released in time.
     const revving: Controller = (race) => ({ ...IDLE, throttle: race.time < -0.3 || race.time > 0.2 ? 1 : 0 });
-    const helped = withAssist(flat, DIFFICULTIES.base.assist, track, lines.find((l) => l.shift === 0)!, T);
+    const helped = withAssist(flat, DIFFICULTIES.base.assist, track, lines.find((l) => l.shift === 0)!);
     const race = grid([flat, revving, helped]);
     const jumped: number[] = [];
     while (race.time < 0.35) for (const e of race.step()) if (e.type === 'jumpStart') jumped.push(e.car);

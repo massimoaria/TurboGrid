@@ -10,6 +10,9 @@ export function boostChargesFor(laps: number, perReference: number): number {
 }
 
 /** Grid, measured back from the start line (u). */
+/** How much chance counts in the grid of the AI, against starting the drivers in form behind. */
+export const GRID_CHANCE = 0.6;
+
 export const GRID = { firstSlot: 40, spacing: 32, lateral: 26 };
 
 /** Start procedure: red lights come on one by one, stay on for a while, then go out. */
@@ -55,6 +58,8 @@ export const DRAFT = {
 
 /** Cars are approximated by three circles along their axis. */
 export const COLLISION = {
+  /** Cars farther apart than this along the track are on different roads (u). */
+  sameRoad: 200,
   circleRadius: 9,
   circleOffsets: [11, 0, -11],
   carRestitution: 0.3,

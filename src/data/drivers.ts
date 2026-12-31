@@ -40,13 +40,16 @@ export const DRIVERS: readonly DriverDef[] = [
 
 export type Livery = Pick<DriverDef, 'code' | 'number' | 'color' | 'accent'>;
 
+export const MAX_PLAYERS = 4;
+const PLAYER_NUMBERS = [1, 2, 4, 5];
+/** Colours the players start with (indices of `DRIVERS`): red, blue, yellow, green. */
+export const DEFAULT_COLORS: readonly number[] = [10, 0, 1, 2];
+
 /**
- * Human players' cars. Each colour belongs to one AI driver, who stays home when that
- * player races: colours never repeat on track.
+ * Human players' colours are those of the AI drivers (`color` is an index of `DRIVERS`). The owner
+ * stays home when a player takes it: colours never repeat on track.
  */
-export const PLAYER_LIVERIES: readonly Livery[] = [
-  { code: 'P1', number: 1, color: 0xe5252a, accent: 0xf7f7f7 },
-  { code: 'P2', number: 2, color: 0x1f6fe5, accent: 0xffffff },
-  { code: 'P3', number: 4, color: 0xffc21a, accent: 0x202020 },
-  { code: 'P4', number: 5, color: 0x2fae4e, accent: 0xffffff },
-];
+export function playerLivery(slot: number, color: number): Livery {
+  const { color: paint, accent } = DRIVERS[color] as DriverDef;
+  return { code: `P${slot + 1}`, number: PLAYER_NUMBERS[slot] ?? 99, color: paint, accent };
+}

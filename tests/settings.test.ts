@@ -5,6 +5,7 @@ import { MUSIC } from '../src/data/music';
 import { boostChargesFor, LAP_CHOICES } from '../src/data/race';
 import { DEFAULT_TUNING as T } from '../src/data/tuning';
 import { loadSettings, saveSettings, type Settings } from '../src/storage/settings';
+import { Records } from '../src/storage/records';
 import { createRace, runToEnd } from './raceHelpers';
 
 function memory(initial?: string) {
@@ -15,22 +16,51 @@ function memory(initial?: string) {
 describe('settings', () => {
   it('are saved and restored', () => {
     const store = memory();
-    const settings: Settings = { difficulty: 'pro', laps: 15, aids: [false, true, true, false], audio: 'music', engine: 'v10' };
+    const settings: Settings = {
+      ...loadSettings(memory()),
+      track: 'volcano', difficulty: 'pro', laps: 15, music: 0, effects: 10, engine: 'v10', language: 'en',
+    };
+    settings.players[2] = { name: 'ZOË', car: 'toro', color: 7, aids: false };
     saveSettings(store, settings);
     expect(loadSettings(store)).toEqual(settings);
   });
 
   it('survive damaged, partial or forbidden storage', () => {
     const defaults = loadSettings(memory());
-    for (const bad of ['{', 'null', '[]', '"x"', '{"laps":7,"difficulty":"god","audio":3}']) {
+    for (const bad of ['{', 'null', '[]', '"x"', '{"laps":7,"difficulty":"god","music":99,"track":"x","players":[{"car":"x","color":77,"name":3}]}']) {
       expect(loadSettings(memory(bad))).toEqual(defaults);
     }
     expect(loadSettings(memory('{"laps":10}'))).toEqual({ ...defaults, laps: 10 });
-    // Before the multiplayer version there was one choice for everybody.
-    expect(loadSettings(memory('{"aids":false}')).aids).toEqual([false, false, false, false]);
+    // Older versions: one choice of aids for everybody or one each, one switch for the sound.
+    const aids = (saved: string) => loadSettings(memory(saved)).players.map((p) => p.aids);
+    expect(aids('{"aids":false}')).toEqual([false, false, false, false]);
+    expect(aids('{"aids":[true,false,true,true]}')).toEqual([true, false, true, true]);
+    expect(loadSettings(memory('{"audio":"effects"}'))).toMatchObject({ music: 0, effects: defaults.effects });
+    // Two players never have the same colour.
+    const twins = loadSettings(memory('{"players":[{"color":1},{"color":1},{"color":1},{"color":10}]}'));
+    expect(new Set(twins.players.map((p) => p.color)).size).toBe(4);
     const forbidden = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
     expect(loadSettings(forbidden)).toEqual(defaults);
     expect(() => saveSettings(forbidden, defaults)).not.toThrow();
+  });
+});
+
+describe('lap records', () => {
+  it('keep only the best lap of each track', () => {
+    const store = memory();
+    const lap = { time: 15, car: 'lince', difficulty: 'base', name: 'ANNA' } as const;
+    const records = new Records(store);
+    expect(records.submit('lagoon', lap)).toBe(true);
+    expect(records.submit('lagoon', { ...lap, time: 16 })).toBe(false);
+    expect(records.submit('volcano', { ...lap, time: 16 })).toBe(true);
+    expect(new Records(store).get('lagoon')).toEqual(lap);
+    expect(new Records(store).get('sunOval')).toBeNull();
+  });
+
+  it('ignore damaged data', () => {
+    for (const bad of ['{', '[]', '{"lagoon":3}', '{"lagoon":{"time":"x"}}', '{"lagoon":{"time":9,"car":"x","difficulty":"base"}}']) {
+      expect(new Records(memory(bad)).get('lagoon')).toBeNull();
+    }
   });
 });
 

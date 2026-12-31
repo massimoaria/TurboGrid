@@ -78,7 +78,24 @@ Obiettivo: completare una gara di 5 giri contro 11 IA.
 - [x] Semaforo a 5 luci con attesa casuale, partenza anticipata
 - [x] HUD per 1-4 giocatori, messaggi accanto all'auto, risultati con giro più veloce e posizioni guadagnate
 - [x] Test e prova nel browser con controller simulati
-- [ ] **Stop: prova dell'utente con almeno due persone**
+- [x] **Prova dell'utente: approvata**
+
+## Fase 4: Contenuti
+
+- [x] Sei auto con prestazioni, massa e sagoma proprie, anche per l'IA
+- [x] Formato piste: temi, zone bagnate e ghiaia, larghezza variabile, ponte; validatore
+- [x] Otto piste con grafica a tema
+- [x] Menu: titolo, gara, garage, opzioni, record sul giro
+- [x] Nome dei giocatori (richiesta dell'utente)
+- [x] Suono degli urti metallico (richiesta dell'utente)
+- [x] 12 IA su 8 piste × 5 difficoltà, bilanciamento delle auto, prova nel browser
+- [ ] **Stop: prova dell'utente**
+
+## Fase 5: richieste già raccolte
+
+- [ ] Salvare il campionato alla fine di ogni gara
+- [ ] "Carica partita" nel menu iniziale, con ripresa dalla gara successiva
+- [ ] Nomi dei giocatori in classifica e nel salvataggio
 
 ## Fasi successive
 
