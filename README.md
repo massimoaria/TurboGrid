@@ -1,10 +1,57 @@
-# Turbo Grid
+<p align="center"><img src="docs/icon.png" width="128" alt="Icona di Turbo Grid"></p>
 
-Gioco arcade di corse con vista dall'alto: 12 monoposto, 8 piste, da 1 a 4 giocatori sullo stesso computer. Oppure più computer sulla stessa rete locale. Gara singola o campionato, cinque livelli di difficoltà, meteo a scelta.
+<h1 align="center">Turbo Grid</h1>
 
-Tutto è di fantasia: nomi, auto, piloti e circuiti. Grafica e suoni sono generati dal codice.
+<p align="center">Dodici monoposto, otto piste, tutto in una sola schermata.</p>
 
-## Comandi
+<p align="center"><a href="https://github.com/massimoaria/TurboGrid/releases/latest"><b>Scarica per Mac e Windows</b></a></p>
+
+![Gara sotto la pioggia a Neon City](docs/neonCity.jpg)
+
+Turbo Grid è un gioco arcade di corse con vista dall'alto. La pista è sempre tutta visibile e la guida è immediata: si parte in pochi secondi, da soli o con gli amici.
+
+- **Da 1 a 4 giocatori** sullo stesso computer, oppure su più computer della stessa rete locale. Le altre auto le guida il PC.
+- **Gara singola o campionato** in otto gare, con punti, officina per migliorare l'auto e salvataggio dopo ogni gara.
+- **Sei auto** con caratteri diversi e **otto piste**, dal deserto alla città di notte.
+- **Cinque livelli di difficoltà**, da Base (con aiuti alla guida) a Super Pro.
+- **Meteo a scelta:** sole, notte, pioggia debole o forte, neve. Durante la gara si formano pozzanghere e lastre di ghiaccio.
+- In italiano e in inglese.
+
+| | |
+|---|---|
+| ![Schermata iniziale](docs/title.jpg) | ![Ovale del Sole](docs/sunOval.jpg) |
+| ![Passo Alpino con la neve](docs/alpinePass.jpg) | ![Laguna](docs/lagoon.jpg) |
+
+## Installazione
+
+Scarica il file per il tuo computer dalla pagina [Releases](https://github.com/massimoaria/TurboGrid/releases/latest). Le app non hanno una firma digitale a pagamento, quindi al primo avvio il sistema mostra un avviso.
+
+### Mac (Apple silicon, da M1 in poi)
+
+1. Scarica il file `.dmg`, aprilo e trascina **Turbo Grid** nelle Applicazioni.
+2. Apri il gioco. Se macOS lo blocca, chiudi l'avviso.
+3. Vai in **Impostazioni di Sistema → Privacy e sicurezza** e scegli **Apri comunque**.
+
+### Windows (64 bit)
+
+1. Scarica il file `.exe` e aprilo.
+2. Se compare l'avviso di Windows, scegli **Ulteriori informazioni → Esegui comunque**.
+3. Segui l'installazione.
+
+## Come si gioca
+
+1. Scegli **Gara singola** o **Campionato**, poi difficoltà, giri e meteo.
+2. Nel garage ogni giocatore entra premendo il proprio tasto di boost, poi sceglie nome, auto e colore.
+3. Al semaforo non tenere premuto il gas: chi parte in anticipo perde un secondo.
+
+**Qualche consiglio**
+
+- Usa il **boost** sui rettilinei: ne hai 3 ogni 5 giri.
+- Resta **in scia** a un'altra auto per guadagnare velocità.
+- Erba e ghiaia rallentano molto: meglio frenare prima che uscire di pista.
+- Se è la prima volta, comincia con la **Lince**, l'**Ovale del Sole** e il livello **Base**.
+
+### Comandi
 
 | Azione | Giocatore 1 | Giocatore 2 | Controller |
 |---|---|---|---|
@@ -13,11 +60,33 @@ Tutto è di fantasia: nomi, auto, piloti e circuiti. Grafica e suoni sono genera
 | Boost | Spazio | Invio | A / ✕ |
 | Pausa | Esc | Esc | Start |
 
-I tasti di guida si cambiano in Opzioni → Tasti di guida. Il terzo e il quarto giocatore usano un controller.
+Da fermi, il freno fa andare in retromarcia. I tasti si cambiano in **Opzioni → Tasti di guida**. Alla tastiera si gioca al massimo in due: il terzo e il quarto giocatore usano un controller.
+
+### Le auto
+
+| Auto | Velocità | Accelerazione | Tenuta | Freni | Robustezza | Carattere |
+|---|---|---|---|---|---|---|
+| Falco | 9 | 6 | 5 | 5 | 5 | Imbattibile sui rettilinei |
+| Vipera | 6 | 9 | 6 | 5 | 4 | Scatta in uscita di curva |
+| Mantide | 5 | 6 | 9 | 7 | 3 | Regina delle curve |
+| Toro | 6 | 5 | 5 | 6 | 8 | Vince i contatti |
+| Lince | 6 | 6 | 6 | 6 | 6 | Equilibrata, per iniziare |
+| Cometa | 8 | 7 | 4 | 4 | 7 | Veloce ma difficile |
+
+### Le piste
+
+1. **Ovale del Sole:** semplice, per imparare
+2. **Porto Vecchio:** curve ad angolo retto e muri vicini
+3. **Bosco Nero:** curve veloci in sequenza
+4. **Neon City:** chicane fra le luci della notte
+5. **Passo Alpino:** tornanti stretti di montagna
+6. **Laguna:** attenzione ai tratti bagnati
+7. **Vulcano:** la pista si stringe e la ghiaia frena
+8. **Gran Finale:** tracciato a otto con ponte
 
 ## Giocare in rete locale
 
-Serve l'app per Mac o Windows, la stessa versione su tutti i computer.
+Per ora solo gara singola. Serve l'app per Mac o Windows, la stessa versione su tutti i computer.
 
 1. Uno sceglie **Rete locale → Ospita una partita**, poi pista e garage.
 2. Gli altri scelgono **Rete locale** e la partita dall'elenco. Se non compare, scrivono l'indirizzo che chi ospita vede nel garage.
@@ -46,7 +115,6 @@ Li compila GitHub (`.github/workflows/package.yml`) per macOS con Apple silicon 
 - **a mano:** scheda Actions → Package → Run workflow. I file restano allegati all'esecuzione per 7 giorni;
 - **con una versione:** `npm version patch`, poi `git push --follow-tags`. I file compaiono nella pagina Releases.
 
-Le app non sono firmate con un certificato a pagamento, quindi al primo avvio il sistema avvisa:
+## Note
 
-- **macOS:** Impostazioni di Sistema → Privacy e sicurezza → Apri comunque;
-- **Windows:** Ulteriori informazioni → Esegui comunque.
+Nomi, auto, piloti e circuiti sono di fantasia. Grafica e suoni sono generati dal codice.
