@@ -38,7 +38,8 @@ class Card {
     this.view.addChild(this.content);
   }
 
-  update(player: LobbyPlayer | undefined, setup: PlayerSetup, device: string, confirmKey: string, invited: boolean, aids: string): void {
+  /** `pilot`: the player only chooses who they are in the championship. */
+  update(player: LobbyPlayer | undefined, setup: PlayerSetup, device: string, confirmKey: string, invited: boolean, aids: string, pilot = false): void {
     const key = JSON.stringify([player, setup, device, invited, aids]);
     if (key === this.shown) return;
     this.shown = key;
@@ -78,12 +79,12 @@ class Card {
     this.drawStats(CARS[setup.car]);
 
     const values = [setup.name || t('noName'), t(setup.car), '', aids];
-    [t('name'), t('car'), t('color'), t('aids')].forEach((label, row) => {
+    [t(pilot ? 'pilot' : 'name'), t('car'), t('color'), t('aids')].forEach((label, row) => {
       const y = ROWS_TOP + row * ROW_HEIGHT;
       const active = row === player.row && !player.ready;
       const back = new Graphics().roundRect(14, y, width - 28, ROW_HEIGHT - 5, 8).fill({ color: active ? 0x3a3d49 : 0x2a2c35 });
       if (active) back.stroke({ color: COLOR.accent, width: 2.5 });
-      const text = player.writing && row === 0 ? `${setup.name}_` : row === 0 ? values[0] : null;
+      const text = player.writing && row === 0 ? `${setup.name}_` : row === 0 && !pilot ? values[0] : null;
       const value = createText(text ?? (active ? `◀ ${values[row]} ▶` : (values[row] ?? '')), width - 28, y + 21, 21, COLOR.accent);
       value.anchor.set(1, 0.5);
       const caption = createText(label, 28, y + 21, 21);
@@ -100,7 +101,7 @@ class Card {
       this.line(second, 724, 17, COLOR.accent);
     } else if (player.ready) this.line(t('lobbyReady'), 712, 30, COLOR.ready);
     else if (confirmKey === '') this.line(t('choosing'), 712, 21, COLOR.muted);
-    else this.line(`${confirmKey} ${t(player.row === 0 ? 'toWrite' : 'lobbyToStart')}`, 712, 21, COLOR.accent);
+    else this.line(`${confirmKey} ${t(player.row === 0 && !pilot ? 'toWrite' : 'lobbyToStart')}`, 712, 21, COLOR.accent);
   }
 
   private drawStats(stats: CarStats): void {
@@ -139,10 +140,12 @@ export function createGarageScreen(
   go: { start: () => void; back: () => void },
   shared: SharedGarage | null = null,
 ): Screen {
-  const { locked } = lobby;
-  const view = createPage(t(locked === null ? 'garage' : 'whoDrives'), t(shared ? 'garageHintShared' : locked === null ? 'garageHint' : 'whoDrivesHint'));
-  const total = (locked ?? MAX_PLAYERS) * (CARD.width + CARD.gap) - CARD.gap;
-  const cards = Array.from({ length: locked ?? MAX_PLAYERS }, (_, i) => new Card(i, (WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap), locked !== null));
+  const { locked, roster } = lobby;
+  const count = roster?.length ?? locked ?? MAX_PLAYERS;
+  const fixed = roster !== null || locked !== null;
+  const view = createPage(t(fixed ? 'whoDrives' : 'garage'), t(roster ? 'roomPilotHint' : shared ? 'garageHintShared' : locked === null ? 'garageHint' : 'whoDrivesHint'));
+  const total = count * (CARD.width + CARD.gap) - CARD.gap;
+  const cards = Array.from({ length: count }, (_, i) => new Card(i, (WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap), fixed));
   const lights = centred(t('lobbyHintLights'), 935, 21, COLOR.muted);
   const warning = centred('', 970, 21, COLOR.muted);
   const note = centred('', 1002, 22, COLOR.accent);
@@ -171,14 +174,17 @@ export function createGarageScreen(
       const after = others.slice(before.length);
       const seated = others.length + lobby.players.length;
       cards.forEach((card, place) => {
-        const slot = place - before.length;
-        const away = place < before.length ? before[place] : after[slot - lobby.players.length];
-        const player = away ? undefined : lobby.players[slot];
-        const setup = away ?? settings.players[player ? slot : place];
+        // In a running championship everybody stands at the place of their driver; otherwise as they came.
+        const slot = roster ? lobby.players.findIndex(({ pick }) => pick === place) : place - before.length;
+        const away = roster ? others.find(({ pick }) => pick === place) : place < before.length ? before[place] : after[slot - lobby.players.length];
+        const player = away && slot < 0 ? undefined : roster || !away ? lobby.players[slot] : undefined;
+        const own = settings.players[player ? slot : place];
+        const human = roster?.[place];
+        const setup = human ? { ...human, aids: (player ? own : away)?.aids ?? human.aids } : (away ?? own);
         if (!setup) return;
         const aids = offered ? t(setup.aids ? 'aidsOn' : 'aidsOff') : t('aidsNone');
-        if (away) card.update({ device: 'pad0', ready: away.ready, row: -1, writing: false }, setup, shared?.nameOf(away.owner) ?? '', '', false, aids);
-        else card.update(player, setup, player ? deviceName(player.device) : '', player ? confirmKey(player.device) : '', place === seated, aids);
+        if (away && !player) card.update({ device: 'pad0', ready: away.ready, row: -1, writing: false, pick: null }, setup, shared?.nameOf(away.owner) ?? '', '', false, aids, roster !== null);
+        else card.update(player, setup, player ? deviceName(player.device) : '', player ? confirmKey(player.device) : '', roster ? seated < count : place === seated, aids, roster !== null);
       });
       note.text = shared?.note() ?? '';
       const sameKeyboard = lobby.players.filter((p) => isKeyboard(p.device)).length > 1;

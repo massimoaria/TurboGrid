@@ -152,9 +152,9 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - [x] **8.3 Collegamento** (`desktop/`): stanza, ricerca, indirizzo a mano, ponte ristretto fra gioco e rete. Il gioco che ospita non deve rallentare quando la finestra è coperta
 - [x] **8.4 Schermate:** "Rete locale" nel menu → ospita / entra → garage condiviso → gara → risultati
 - [x] **8.5 Gara in rete:** semaforo, pausa, scollegamenti, suoni ed effetti anche dagli ospiti. Misurare il ritardo dei comandi; se si sente, l'auto dell'ospite si muove subito e si corregge dopo
-- [ ] **Stop: prova dell'utente su due computer (gara singola)**
-- [ ] **8.6 Campionato in rete:** officina di ciascuno sul proprio computer, salvataggio e ripresa con le stesse persone
-- [ ] **8.7** README, note, nuovi installer
+- [x] **Stop: prova dell'utente su due computer (gara singola)**: approvata
+- [x] **8.6 Campionato in rete:** officina di ciascuno sul proprio computer, salvataggio e ripresa con le stesse persone. Chi manca è guidato dal PC e può rientrare fra una gara e l'altra
+- [x] **8.7** README, note, nuovi installer
 - [ ] **Stop: prova dell'utente**
 
 ### Completata quando

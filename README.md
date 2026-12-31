@@ -86,11 +86,17 @@ Da fermi, il freno fa andare in retromarcia. I tasti si cambiano in **Opzioni �
 
 ## Giocare in rete locale
 
-Per ora solo gara singola. Serve l'app per Mac o Windows, la stessa versione su tutti i computer.
+Gara singola o campionato, da 2 a 4 persone in tutto. Serve l'app per Mac o Windows, la stessa versione su tutti i computer.
 
-1. Uno sceglie **Rete locale → Ospita una partita**, poi pista e garage.
+1. Uno sceglie **Rete locale → Ospita una partita**, poi gara singola o campionato.
 2. Gli altri scelgono **Rete locale** e la partita dall'elenco. Se non compare, scrivono l'indirizzo che chi ospita vede nel garage.
 3. Ognuno entra nel garage con il proprio dispositivo. Quando tutti sono pronti si parte.
+
+In campionato:
+
+- ognuno usa l'officina sul proprio computer; la gara parte quando tutti hanno scelto **Prossima gara**;
+- la partita si salva sul computer di chi ospita. Per continuare un altro giorno: **Ospita una partita → Riprendi un campionato**, poi ognuno sceglie il proprio pilota;
+- l'auto di chi manca la guida il PC. Chi si è scollegato può rientrare: riprende il suo pilota dalla gara successiva.
 
 Se il sistema chiede il permesso di usare la rete, va accettato (su Windows: "Reti private"). Il gioco usa la porta 47810, TCP e UDP. Alcune reti di scuole e alberghi isolano i computer: lì non funziona.
 

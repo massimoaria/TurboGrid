@@ -28,6 +28,21 @@ export function createNotice(title: TextKey, lines: readonly TextKey[], back: ()
   return { view, press: (_, action) => (action === 'back' ? back() : list.press(action)), update: () => list.update() };
 }
 
+/** What the host wants to play. The guests are already coming in. */
+export function createModeScreen(go: { race: () => void; championship: () => void; resume: (() => void) | null; back: () => void }): Screen {
+  const view = createPage(t('networkMode'));
+  const rows: MenuRow[] = [
+    { label: t('singleRace'), confirm: go.race },
+    { label: t('championship'), confirm: go.championship },
+    ...(go.resume ? [{ label: t('resumeChampionship'), confirm: go.resume }] : []),
+    { label: t('back'), confirm: go.back },
+  ];
+  const list = new MenuList(rows, WIDTH);
+  list.view.position.set(WORLD_WIDTH / 2 - WIDTH / 2, 300);
+  view.addChild(list.view, centred(t('networkModeHelp'), 720, 24, COLOR.muted));
+  return { view, press: (_, action) => (action === 'back' ? go.back() : list.press(action)), update: () => list.update() };
+}
+
 /** Host a game, or join one: from the list, or writing the address of the host. */
 export function createNetworkScreen(link: Link, go: { host: () => Promise<void>; join: (address: string) => Promise<void>; back: () => void }): Screen {
   const view = createPage(t('network'));

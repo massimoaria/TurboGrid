@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**Fase attuale:** 8 (Rete locale). Gara singola in rete completata nel codice (8.1-8.5). **In attesa della prova dell'utente su due computer** (ha un Mac e un PC Windows). Poi il campionato in rete (8.6).
+**Fase attuale:** 8 (Rete locale). Gara singola in rete approvata dall'utente su due computer. Campionato in rete completato nel codice (8.6-8.7). **In attesa della prova dell'utente.**
 Fasi da 1 a 7 approvate dall'utente il 31/12/2026.
 
 Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
@@ -91,10 +91,13 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Versioni: `npm version patch` e `git push --follow-tags`; se le prove passano, gli installer escono da soli nella pagina Releases. Repository pubblico, licenza MIT.
 - Prove con il server di sviluppo: `TURBOGRID_URL=http://localhost:5173/ npx electron . --user-data-dir=/tmp/a` (solo app non impacchettata).
 - **Auto bloccata a muro (segnalata giocando in rete dal Mac):** ora riparte dal centro dopo 2 s senza spostarsi di 60 u (`stuckTime`, `stuckRadius` in `data/race.ts`), anche premendo tasti a caso o nessuno. Prima il conto ripartiva a ogni rilascio. Sterzo bloccato alla ripartenza: causa probabile, non riprodotta, il menu degli accenti di macOS; disattivato nell'app, e comunque vince l'ultima direzione premuta.
+- **Campionato in rete:** chi ospita sceglie dopo "Ospita una partita" fra gara singola, campionato e ripresa. Il campionato sta solo sul suo computer, negli stessi salvataggi di quelli locali: uno salvato in locale si può riprendere in rete e viceversa. Alla ripresa ognuno sceglie il proprio pilota (`Lobby.roster`, `pick`), proposto in base a nome e colore. Fra una gara e l'altra si parte quando tutti scelgono "Prossima gara". L'ospite dice solo quali miglioramenti vuole: chi ospita rifà gli acquisti (`outfit` in `sim/championship.ts`) e rifiuta quelli non pagabili. Chi manca è guidato dal PC, tiene punti e premi, e può rientrare quando finisce la gara in corso.
+- I record sul giro in rete ora si salvano solo sul computer di chi li ha fatti (prima chi ospita registrava anche quelli degli ospiti, con il nome sbagliato). Anche suoni e messaggi di chi ospita sono solo per i suoi giocatori.
 
 ## Problemi aperti
 
-- **Rete vera non ancora provata:** due computer, Wi-Fi, permessi di Windows e macOS.
+- **Campionato in rete:** provato solo con due copie su questo Mac, non su due computer, né con più giocatori per computer.
+- L'auto di chi manca è guidata dal PC con calma ma al passo pieno del livello: può fare più punti del suo proprietario.
 
 - A Intermedio con più giocatori l'IA rincorre il primo degli umani: chi è più lento può trovarsi un gruppo più veloce. Da provare.
 - I record sul giro non distinguono il meteo: in pratica si battono solo sull'asciutto.

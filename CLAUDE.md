@@ -235,6 +235,7 @@ Ogni giocatore può scrivere il proprio nome (massimo 10 caratteri), da tastiera
 
 - Da 2 a 4 persone in tutto, anche più di una per computer. Chi ospita calcola la gara e decide pista, difficoltà, giri, meteo; gli ospiti inviano i comandi e mostrano una copia.
 - La pausa vale per tutti. L'auto di chi si scollega passa al PC. Se chi ospita chiude, la partita finisce.
+- Campionato: si salva sul computer di chi ospita. Ognuno usa l'officina sul proprio schermo; si parte quando tutti sono pronti. Chi manca è guidato dal PC e può rientrare fra una gara e l'altra.
 - Giocano insieme solo copie identiche (versione e commit). Ogni dato ricevuto va controllato prima dell'uso.
 
 ### Direzione artistica

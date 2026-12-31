@@ -11,13 +11,14 @@ import { readCommands, readGuestMessage, readHostMessage, writeCommands, type Ro
 import { Replica } from '../src/net/replica';
 import { readSnapshot, writeSnapshot } from '../src/net/snapshot';
 import { IDLE, type Command } from '../src/sim/car';
+import { buy, createChampionship, gridOf, isFinished, recordRace, type Championship } from '../src/sim/championship';
 import type { Race, RaceEvent } from '../src/sim/race';
 import { buildTrack } from '../src/sim/track';
 import { autopilot } from './autopilot';
 
 const track = buildTrack(SUN_OVAL);
 const lines = buildRacingLines(track);
-const seat = (name: string, color: number, ready = true): Seat => ({ name, car: 'lince', color, aids: false, ready });
+const seat = (name: string, color: number, ready = true, pick: number | null = null): Seat => ({ name, car: 'lince', color, aids: false, ready, pick });
 const ROOM: RoomRace = { track: 'sunOval', weather: 'heavyRain', difficulty: 'advanced', laps: 5 };
 const setupOf = (players: RaceSetup['players']): RaceSetup => ({ ...ROOM, seed: 7, extraHold: 0.3, players });
 const drive = (race: Race, i: number): Command => autopilot(race.world, i);
@@ -66,11 +67,11 @@ class FakeNetwork {
 
 /** One host and one guest in the garage, both ready. */
 function meet(network: FakeNetwork, build = 'x') {
-  const seen: { room: Room | null; race: Race | null; events: RaceEvent[]; paused: string | null; closed: string | null; left: string | null; asked: boolean | null } = {
-    room: null, race: null, events: [], paused: null, closed: null, left: null, asked: null,
+  const seen: { room: Room | null; race: Race | null; events: RaceEvent[]; paused: string | null; closed: string | null; left: string | null; asked: boolean | null; paddock: Championship | null; mine: readonly number[]; shopped: number } = {
+    room: null, race: null, events: [], paused: null, closed: null, left: null, asked: null, paddock: null, mine: [], shopped: 0,
   };
   const clock = (): number => network.now;
-  const host = new HostSession(network.link(0), 'x', { pause: (on) => (seen.asked = on), left: (name) => (seen.left = name) }, clock);
+  const host = new HostSession(network.link(0), 'x', { pause: (on) => (seen.asked = on), left: (name) => (seen.left = name), shopped: () => seen.shopped++ }, clock);
   const guest: GuestSession = new GuestSession(network.link(1), build, {
     room: (room) => (seen.room = room),
     race: (setup, mine) => {
@@ -82,6 +83,7 @@ function meet(network: FakeNetwork, build = 'x') {
     events: (list) => seen.events.push(...list),
     pause: (by) => (seen.paused = by),
     garage: () => (seen.race = null),
+    paddock: (championship, mine) => Object.assign(seen, { paddock: championship, mine, race: null }),
     closed: (why) => (seen.closed = why),
   }, clock);
   const talk = (seats: Seat[] = [seat('BEA', 1)], own: Seat[] = [seat('ADA', 0)]): void => {
@@ -210,6 +212,156 @@ describe('shared garage', () => {
     expect(host.canStart).toBe(false);
     talk();
     expect(host.canStart).toBe(true);
+  });
+});
+
+describe('championship over the network', () => {
+  const OPTIONS = { seed: 3, difficulty: 'base', laps: 5, workshop: true, weather: 'sun' } as const;
+  const order = Array.from({ length: 12 }, (_, i) => i);
+  const roomOf = (c: Championship) => ({ round: c.results.length + 1, roster: c.competitors.flatMap(({ human }) => human ?? []) });
+
+  /** Both in the garage, then in the paddock of a new championship. */
+  function begin() {
+    const network = new FakeNetwork(0.002);
+    const all = meet(network);
+    all.talk();
+    const championship = createChampionship(OPTIONS, all.host.players);
+    all.host.openPaddock(championship);
+    network.run(0.1);
+    /** Keeps the host up to date, as every frame of the game does. */
+    const tick = (own = [seat('ADA', 0, true, 0)]): void => {
+      all.host.update(own, ROOM, roomOf(championship));
+      network.run(0.05);
+    };
+    const race = (): Race => {
+      const setup = { ...setupOf(all.host.players), grid: gridOf(championship) };
+      const running = createRace(setup, track, lines, all.host.inputs([drive])).race;
+      all.host.start(setup, running);
+      network.run(0.05);
+      return running;
+    };
+    return { ...all, network, championship, tick, race };
+  }
+
+  it('gives everybody the same championship, grid and cars', () => {
+    const { seen, championship, tick, race } = begin();
+    tick();
+    expect(seen.paddock).toEqual(championship);
+    expect(seen.mine).toEqual([1]);
+    const real = race();
+    expect(seen.race!.participants.map(({ stats, player }) => [stats, player])).toEqual(real.participants.map(({ stats, player }) => [stats, player]));
+    expect(seen.race!.here).toEqual([real.players[1]]);
+  });
+
+  it('lets guests buy only what they can pay, and waits until they are ready', () => {
+    const { seen, host, guest, network, championship, tick } = begin();
+    recordRace(championship, order);
+    host.openPaddock(championship);
+    tick();
+    const mine = seen.paddock!.competitors[1]!;
+    const { money } = mine;
+    expect(money).toBeGreaterThan(600);
+    expect(host.unsettled).toEqual(['PC1']);
+    buy(mine, 'speed');
+    guest.settle(1, false, [mine]);
+    network.run(0.05);
+    expect(championship.competitors[1]).toEqual(mine);
+    expect(host.unsettled).toEqual(['PC1']);
+    // Given back during the same visit: the money returns.
+    guest.settle(1, false, [{ upgrades: { speed: 0, acceleration: 0, grip: 0, brakes: 0 }, extraBoost: 0 }]);
+    network.run(0.05);
+    expect(championship.competitors[1]!.money).toBe(money);
+    const greedy = { upgrades: { speed: 3, acceleration: 3, grip: 3, brakes: 3 }, extraBoost: 2 };
+    guest.settle(1, true, [greedy]);
+    network.run(0.05);
+    expect(championship.competitors[1]!.upgrades.speed).toBe(0);
+    expect(championship.competitors[1]!.money).toBe(money);
+    expect(host.unsettled).toEqual([]);
+    expect(seen.shopped).toBe(2);
+    // About a race already run: ignored.
+    guest.settle(0, false, [greedy]);
+    network.run(0.05);
+    expect(host.unsettled).toEqual([]);
+  });
+
+  it('goes on without who has left, and takes them back as the same driver', () => {
+    const { seen, host, guest, network, championship, tick, race } = begin();
+    guest.close();
+    tick();
+    expect(host.absent).toEqual([1]);
+    const real = race();
+    for (let i = 0; i < 120 * 12; i++) real.step();
+    expect(real.world.entrants[real.players[1]!]!.lap.distance).toBeGreaterThan(500);
+    // Back while the race is on: they wait in the garage.
+    seen.paddock = null;
+    const again = new GuestSession(network.link(1), 'x', {
+      room: (room) => (seen.room = room), race: () => undefined, events: () => undefined, pause: () => undefined, garage: () => undefined, closed: () => undefined,
+      paddock: (its, mine) => Object.assign(seen, { paddock: its, mine }),
+    }, () => network.now);
+    network.run(0.05);
+    tick();
+    expect(seen.room).toMatchObject({ racing: true, championship: { round: 1, roster: [{ name: 'ADA' }, { name: 'BEA' }] } });
+    // Somebody else's driver: not let in.
+    again.update([seat('BEA', 1, true, 0)]);
+    network.run(0.05);
+    recordRace(championship, order);
+    host.openPaddock(championship);
+    tick();
+    expect(seen.paddock).toBeNull();
+    expect(host.arriving).toEqual(['PC1']);
+    again.update([seat('BEA', 1, true, 1)]);
+    network.run(0.05);
+    tick();
+    expect(seen.paddock).toEqual(championship);
+    expect(host.absent).toEqual([]);
+  });
+
+  it('resumes with the players in another order', () => {
+    const network = new FakeNetwork();
+    const { seen, host, guest } = meet(network);
+    const championship = createChampionship(OPTIONS, [seat('ADA', 0), seat('BEA', 1)]);
+    recordRace(championship, order);
+    const own = [seat('BEA', 1, true, 1)];
+    const talk = (pick: number): void => {
+      for (let i = 0; i < 4; i++) {
+        host.update(own, ROOM, roomOf(championship));
+        guest.update([seat('ADA', 0, true, pick)]);
+        network.run(0.1);
+      }
+    };
+    talk(1);
+    expect(host.canStart).toBe(false);
+    talk(0);
+    expect(host.canStart).toBe(true);
+    host.openPaddock(championship);
+    network.run(0.1);
+    expect(seen.mine).toEqual([0]);
+    expect(host.placesOf(HOST)).toEqual([1]);
+    expect(host.players.map((p) => p.name)).toEqual(['ADA', 'BEA']);
+  });
+
+  it('shows the end to the guests too', () => {
+    const { seen, host, network, championship } = begin();
+    while (!isFinished(championship)) recordRace(championship, order);
+    host.openPaddock(championship);
+    network.run(0.1);
+    expect(seen.paddock?.results).toHaveLength(8);
+  });
+
+  it('refuses damaged championships and grids', () => {
+    const championship = createChampionship(OPTIONS, [seat('ADA', 0), seat('BEA', 1)]);
+    const paddock = (its: unknown, mine: unknown = [1]) => readHostMessage(JSON.stringify({ type: 'paddock', championship: its, mine }));
+    expect(paddock(championship)).not.toBeNull();
+    expect(paddock({ ...championship, competitors: [] })).toBeNull();
+    expect(paddock(championship, [2])).toBeNull();
+    const grid = gridOf(championship);
+    const race = (g: unknown) => readHostMessage(JSON.stringify({ type: 'race', id: 1, mine: [1], setup: { ...setupOf([seat('ADA', 0), seat('BEA', 1)]), grid: g } }));
+    expect(race(grid)).toMatchObject({ setup: { grid } });
+    expect(race(grid.slice(1))).toBeNull();
+    expect(race([...grid.slice(1), grid[1]])).toBeNull();
+    expect(race(grid.map((place) => ({ ...place, stats: { ...place.stats, speed: 99 } })))).toBeNull();
+    expect(race(grid.map((place) => ({ ...place, player: null })))).toBeNull();
+    for (const bad of ['{"type":"paddock"}', '{"type":"paddock","round":1,"outfits":[{}]}', '{"type":"paddock","round":-1,"outfits":[]}']) expect(readGuestMessage(bad)).toBeNull();
   });
 });
 

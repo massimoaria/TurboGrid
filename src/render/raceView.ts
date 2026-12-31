@@ -78,7 +78,7 @@ export class RaceView {
     this.lights.view.visible = race.phase === 'countdown' && !paused;
     this.lights.show(race.lights);
     const lost = lostPlayer !== null;
-    this.notice.left -= seconds;
+    if (!paused) this.notice.left -= seconds;
     const news = this.notice.left > 0 ? this.notice.text : '';
     const by = this.pausedBy ? `${t('pausedBy')} ${this.pausedBy}` : '';
     const hint = paused ? (lost ? t('padLostHint') : by) : race.waiting !== null ? t(WORDS[this.role].wait) : news;

@@ -88,20 +88,29 @@ function createTable(championship: Championship, x: number, y: number): Containe
   return view;
 }
 
+/** Between two races, with other computers. */
+export interface SharedPaddock {
+  /** Everybody here can start. */
+  settled: () => boolean;
+  /** What the others are doing, if there is something to say. */
+  note: () => string;
+}
+
 /** Between two races: standings, next track and what to do. */
 export function createPaddock(
   championship: Championship,
   tracks: ReadonlyMap<string, Track>,
-  go: { race: () => void; workshop: () => void; save: () => void; title: () => void },
+  go: { race: () => void; workshop: () => void; /** Only where the championship is kept. */ save: (() => void) | null; title: () => void },
+  shared: SharedPaddock | null = null,
 ): Screen {
   const view = createPage(t('championshipSetup'));
   const round = championship.results.length;
   const next = nextTrack(championship);
   const rows: MenuRow[] = [
     ...(championship.workshop && round > 0 ? [{ label: t('workshop'), confirm: go.workshop }] : []),
-    { label: t('nextRace'), confirm: go.race },
-    { label: t('saveGame'), confirm: go.save },
-    { label: t('toTitle'), confirm: go.title },
+    { label: t('nextRace'), confirm: go.race, ...(shared && { info: () => (shared.settled() ? t('lobbyReady') : '') }) },
+    ...(go.save ? [{ label: t('saveGame'), confirm: go.save }] : []),
+    { label: t(go.save ? 'toTitle' : 'leaveRoom'), confirm: go.title },
   ];
   const list = new MenuList(rows, 640, 66);
   list.view.position.set(1170, 668);
@@ -128,7 +137,13 @@ export function createPaddock(
     view,
     // Back does nothing: leaving a championship takes a clear choice.
     press: (_, action) => list.press(action),
-    update: () => list.update(),
+    update: () => {
+      list.update();
+      if (!shared) return;
+      const news = shared.note();
+      note.text = news || t(go.save ? 'autoSaved' : 'roomSettled');
+      note.style.fill = news ? COLOR.accent : COLOR.muted;
+    },
   };
 }
 

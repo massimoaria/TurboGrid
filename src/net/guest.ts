@@ -1,8 +1,9 @@
 import type { RaceSetup } from '../ai/raceSetup';
 import type { Command } from '../sim/car';
+import type { Championship, Outfit } from '../sim/championship';
 import type { Race, RaceEvent } from '../sim/race';
 import { HOST, type Link, type LinkEvent } from './link';
-import { fromBase64, readHostMessage, readState, writeCommands, type GuestMessage, type HostMessage, type RoomRace, type RoomSeat, type Seat } from './messages';
+import { fromBase64, readHostMessage, readState, writeCommands, type GuestMessage, type HostMessage, type RoomChampionship, type RoomRace, type RoomSeat, type Seat } from './messages';
 import { Replica } from './replica';
 
 export type Goodbye = 'version' | 'full' | 'lost';
@@ -13,6 +14,7 @@ export interface Room {
   /** Computer of each seat. */
   names: string[];
   race: RoomRace;
+  championship: RoomChampionship | null;
   racing: boolean;
 }
 
@@ -21,6 +23,7 @@ export class GuestSession {
   /** Null until the host has answered. */
   room: Room | null = null;
   private lastSeats = '';
+  private lastPaddock = '';
   private replica: Replica | null = null;
   private raceId = -1;
   private order = 0;
@@ -38,6 +41,8 @@ export class GuestSession {
       /** Who asked for the pause, or null when the race goes on. */
       pause: (by: string | null) => void;
       garage: () => void;
+      /** Between two races of a championship, or at its end. */
+      paddock: (championship: Championship, mine: readonly number[]) => void;
       closed: (why: Goodbye) => void;
     },
     private readonly clock: () => number,
@@ -62,6 +67,15 @@ export class GuestSession {
     if (!this.room || text === this.lastSeats) return;
     this.lastSeats = text;
     this.send({ type: 'seats', seats: [...own] });
+  }
+
+  /** Between two races, the state of the players here. Call it as often as needed: only changes are sent. */
+  settle(round: number, ready: boolean, cars: readonly Outfit[]): void {
+    const outfits = cars.map(({ upgrades, extraBoost }) => ({ upgrades, extraBoost }));
+    const text = JSON.stringify([round, ready, outfits]);
+    if (text === this.lastPaddock) return;
+    this.lastPaddock = text;
+    this.send({ type: 'paddock', round, ready, outfits });
   }
 
   /** From now on the race follows that of the host. */
@@ -140,6 +154,12 @@ export class GuestSession {
         // The host has made everybody not ready: tell it again when they are.
         this.lastSeats = '';
         this.on.garage();
+        return;
+      case 'paddock':
+        this.replica = null;
+        this.raceId = -1;
+        this.lastPaddock = '';
+        this.on.paddock(message.championship, message.mine);
     }
   }
 }

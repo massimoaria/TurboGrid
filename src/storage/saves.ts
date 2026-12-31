@@ -5,7 +5,7 @@ import { DIFFICULTY_IDS } from '../data/difficulty';
 import { DRIVERS, MAX_PLAYERS } from '../data/drivers';
 import { CAR_COUNT, LAP_CHOICES } from '../data/race';
 import { WEATHER_CHOICES } from '../data/weather';
-import { isFinished, ROUNDS, type Championship, type Competitor, type HumanSetup } from '../sim/championship';
+import { isFinished, ROUNDS, type Championship, type Competitor, type HumanSetup, type Outfit } from '../sim/championship';
 import { readStore, writeStore, type Store } from './settings';
 
 /** `auto` is written by the game after every race; the others when the player wants. */
@@ -52,8 +52,14 @@ const isOneOf = <T>(choices: readonly T[], value: unknown): value is T => choice
 const whole = (value: unknown, min: number, max: number): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null;
 
-/** Checks every value: a damaged save must not reach the game. */
+/** A championship to go on with: a finished one is not. */
 export function parseChampionship(value: unknown): Championship | null {
+  const championship = readChampionship(value);
+  return championship && !isFinished(championship) ? championship : null;
+}
+
+/** Checks every value: damaged data, from a file or from the network, must not reach the game. */
+export function readChampionship(value: unknown): Championship | null {
   if (!isObject(value) || value.version !== 1) return null;
   const { difficulty, laps, workshop, results } = value;
   const seed = whole(value.seed, 0, 2 ** 32);
@@ -71,28 +77,34 @@ export function parseChampionship(value: unknown): Championship | null {
   const isOrder = (order: unknown): order is number[] =>
     Array.isArray(order) && order.length === CAR_COUNT && competitors.every((_, i) => order.includes(i));
   if (!results.every(isOrder)) return null;
-  const championship: Championship = { version: 1, seed, difficulty, laps, workshop, weather, competitors, results };
-  return isFinished(championship) ? null : championship;
+  return { version: 1, seed, difficulty, laps, workshop, weather, competitors, results };
 }
 
 function parseCompetitor(value: unknown): Competitor | null {
-  if (!isObject(value) || !isObject(value.upgrades)) return null;
+  if (!isObject(value)) return null;
   const driver = whole(value.driver, 0, DRIVERS.length - 1);
   const money = whole(value.money, 0, 1e6);
-  const extraBoost = whole(value.extraBoost, 0, WORKSHOP.maxBoost);
+  const outfit = readOutfit(value);
   const { car, talent } = value;
-  if (driver === null || money === null || extraBoost === null || !isOneOf(CAR_IDS, car)) return null;
+  if (driver === null || money === null || !outfit || !isOneOf(CAR_IDS, car)) return null;
   if (typeof talent !== 'number' || !(talent >= 0 && talent <= 1)) return null;
+  let human: HumanSetup | null = null;
+  if (value.human !== null) {
+    if (!isObject(value.human)) return null;
+    human = { name: readName(value.human.name), car, color: driver, aids: value.human.aids !== false };
+  }
+  return { driver, human, car, talent, money, ...outfit };
+}
+
+export function readOutfit(value: unknown): Outfit | null {
+  if (!isObject(value) || !isObject(value.upgrades)) return null;
+  const extraBoost = whole(value.extraBoost, 0, WORKSHOP.maxBoost);
+  if (extraBoost === null) return null;
   const upgrades = {} as Record<UpgradeId, number>;
   for (const id of UPGRADE_IDS) {
     const level = whole(value.upgrades[id], 0, WORKSHOP.prices.length);
     if (level === null) return null;
     upgrades[id] = level;
   }
-  let human: HumanSetup | null = null;
-  if (value.human !== null) {
-    if (!isObject(value.human)) return null;
-    human = { name: readName(value.human.name), car, color: driver, aids: value.human.aids !== false };
-  }
-  return { driver, human, car, talent, money, upgrades, extraBoost };
+  return { upgrades, extraBoost };
 }

@@ -9,7 +9,7 @@ import { DEFAULT_TUNING as T } from '../src/data/tuning';
 import { createField } from '../src/ai/field';
 import { IDLE } from '../src/sim/car';
 import { Race, type Controller } from '../src/sim/race';
-import { loadSettings, type Settings } from '../src/storage/settings';
+import { loadSettings, type PlayerSetup, type Settings } from '../src/storage/settings';
 import { autopilot } from './autopilot';
 import { createRace, lines, runToEnd, track } from './raceHelpers';
 
@@ -58,6 +58,34 @@ describe('garage', () => {
       press(lobby, 'wasd', 'down', 'right', 'up');
       expect(new Set(settings.players.map((p) => p.color)).size).toBe(4);
     }
+  });
+
+  it('gives back their own driver to those who resume a championship with others', () => {
+    const settings = newSettings();
+    const [first, second] = settings.players as [PlayerSetup, PlayerSetup];
+    Object.assign(first, { name: 'BEA', color: 3 });
+    const lobby = new Lobby(settings);
+    lobby.roster = [{ ...second, name: 'ADA', color: 0 }, { ...first }, { ...second, name: 'LEO', color: 5 }];
+    lobby.reopen();
+    press(lobby, 'wasd', 'confirm');
+    expect(lobby.players[0]).toMatchObject({ pick: 1, ready: false });
+    // Another one, skipping who is taken elsewhere.
+    lobby.elsewhere = [{ color: 0, pick: 0 }];
+    press(lobby, 'wasd', 'right');
+    expect(lobby.players[0]!.pick).toBe(2);
+    press(lobby, 'wasd', 'right');
+    expect(lobby.players[0]!.pick).toBe(1);
+    // A second player here takes the last place, a third finds none.
+    press(lobby, 'arrows', 'confirm');
+    press(lobby, 'pad0', 'confirm');
+    expect(lobby.players.map(({ pick }) => pick)).toEqual([1, 2]);
+    // Taken by who came first: this player becomes another one, and has to confirm.
+    press(lobby, 'arrows', 'back');
+    press(lobby, 'wasd', 'confirm');
+    lobby.elsewhere = [{ color: 3, pick: 1 }];
+    lobby.makeRoom(lobby.elsewhere);
+    expect(lobby.players[0]).toMatchObject({ pick: 0, ready: false });
+    expect(settings.players[0]).toMatchObject({ name: 'BEA', color: 3 });
   });
 
   it('lets players write their name with keys or controller', () => {

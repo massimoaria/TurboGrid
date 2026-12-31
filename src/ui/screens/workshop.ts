@@ -23,6 +23,8 @@ const LABELS: Record<Purchase, TextKey> = {
 
 interface Bay {
   competitor: Competitor;
+  /** Player number, from P1 = 0. */
+  index: number;
   /** State on arrival: only what is bought now can be given back. */
   before: Competitor;
   row: number;
@@ -31,16 +33,20 @@ interface Bay {
   shown: string;
 }
 
-/** Players spend their prize money, each on their own card and all at the same time. */
-export function createWorkshop(championship: Championship, lobby: Lobby, leave: () => void): Screen {
+/**
+ * Players spend their prize money, each on their own card and all at the same time.
+ * `mine`: competitors of the players in the lobby, if some play at other computers.
+ */
+export function createWorkshop(championship: Championship, lobby: Lobby, leave: () => void, mine?: readonly number[]): Screen {
   const view = createPage(t('workshop'), t('workshopHint'));
-  const humans = championship.competitors.filter((c) => c.human);
-  const total = humans.length * (CARD.width + CARD.gap) - CARD.gap;
-  const bays = humans.map((competitor, i): Bay => {
+  const humans = championship.competitors.map((competitor, index) => ({ competitor, index })).filter(({ competitor }) => competitor.human);
+  const shown = mine?.flatMap((i) => humans[i] ?? []) ?? humans;
+  const total = shown.length * (CARD.width + CARD.gap) - CARD.gap;
+  const bays = shown.map(({ competitor, index }, i): Bay => {
     const content = new Container();
     content.position.set((WORLD_WIDTH - total) / 2 + i * (CARD.width + CARD.gap), CARD.top);
     view.addChild(content);
-    return { competitor, before: structuredClone(competitor), row: 0, ready: false, content, shown: '' };
+    return { competitor, index, before: structuredClone(competitor), row: 0, ready: false, content, shown: '' };
   });
 
   const press = (device: DeviceId, action: MenuAction): void => {
@@ -66,14 +72,14 @@ export function createWorkshop(championship: Championship, lobby: Lobby, leave: 
   return { view, press, update: () => bays.forEach(draw) };
 }
 
-function draw(bay: Bay, slot: number): void {
-  const { competitor, before, row, ready, content } = bay;
+function draw(bay: Bay): void {
+  const { competitor, index, before, row, ready, content } = bay;
   const key = JSON.stringify([competitor, row, ready]);
   if (key === bay.shown) return;
   bay.shown = key;
   for (const child of content.removeChildren()) child.destroy({ children: true });
   const { width, height } = CARD;
-  const livery = liveryOf(competitor, slot);
+  const livery = liveryOf(competitor, index);
   const add = (text: string, x: number, y: number, size: number, color = COLOR.text, anchor = 0): Text => {
     const node = createText(text, x, y, size, color);
     node.anchor.set(anchor, 0.5);
@@ -90,7 +96,7 @@ function draw(bay: Bay, slot: number): void {
       .roundRect(14, 78, width - 28, 130, 10)
       .fill(0x6b6f7d),
   );
-  const name = add(nameOf(competitor, slot), 22, 34, 32);
+  const name = add(nameOf(competitor, index), 22, 34, 32);
   name.style.stroke = { color: 0x15161b, width: 6, join: 'round' };
   const car = new CarView(livery, competitor.car, false);
   car.update(createCar(0, 0, 0, DEFAULT_TUNING), 0, 0, 0);

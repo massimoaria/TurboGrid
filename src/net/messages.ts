@@ -1,20 +1,25 @@
+import type { GridPlace } from '../ai/field';
 import type { RaceSetup } from '../ai/raceSetup';
 import { readName } from '../core/playerName';
-import { CAR_IDS } from '../data/cars';
+import { CAR_IDS, CARS } from '../data/cars';
+import { UPGRADE_IDS, WORKSHOP } from '../data/championship';
 import { DIFFICULTY_IDS, type DifficultyId } from '../data/difficulty';
 import { DRIVERS, MAX_PLAYERS } from '../data/drivers';
 import { CAR_COUNT, LAP_CHOICES, START } from '../data/race';
 import { TRACKS } from '../data/tracks';
 import { WEATHER_IDS, type WeatherId } from '../data/weather';
 import type { Command } from '../sim/car';
-import type { HumanSetup } from '../sim/championship';
+import { ROUNDS, type Championship, type HumanSetup, type Outfit } from '../sim/championship';
 import { clamp } from '../sim/math';
 import type { RaceEvent } from '../sim/race';
+import { readChampionship, readOutfit } from '../storage/saves';
 import { ByteReader, ByteWriter } from './bytes';
 
 /** One player in the shared garage. */
 export interface Seat extends HumanSetup {
   ready: boolean;
+  /** Which driver of a running championship they are, from P1 = 0. */
+  pick: number | null;
 }
 export interface RoomSeat extends Seat {
   /** Computer: 0 is the host. */
@@ -23,15 +28,25 @@ export interface RoomSeat extends Seat {
 /** What the host has chosen. */
 export type RoomRace = Pick<RaceSetup, 'track' | 'weather' | 'difficulty' | 'laps'>;
 
+/** Set when the room is for a championship. */
+export interface RoomChampionship {
+  /** The next race, from 1. */
+  round: number;
+  /** Players of a championship that has already begun: who comes in is one of them. */
+  roster: HumanSetup[] | null;
+}
+
 export type GuestMessage =
   | { type: 'hello'; build: string; name: string }
   | { type: 'seats'; seats: Seat[] }
-  | { type: 'pause'; on: boolean };
+  | { type: 'pause'; on: boolean }
+  /** Between two races: what its players have bought, and whether they can start. `round` is how many races have been run. */
+  | { type: 'paddock'; round: number; ready: boolean; outfits: Outfit[] };
 
 export type HostMessage =
   | { type: 'refused'; why: 'version' | 'full' }
   /** `you` is the number of the computer that receives it. */
-  | { type: 'room'; you: number; seats: RoomSeat[]; names: string[]; race: RoomRace; racing: boolean }
+  | { type: 'room'; you: number; seats: RoomSeat[]; names: string[]; race: RoomRace; championship: RoomChampionship | null; racing: boolean }
   /** `mine`: places, from P1 = 0, of the players at the computer that receives it. */
   | { type: 'race'; id: number; setup: RaceSetup; mine: number[] }
   | { type: 'events'; id: number; list: RaceEvent[] }
@@ -39,7 +54,9 @@ export type HostMessage =
   | { type: 'end'; id: number; state: string }
   /** Who asked for the pause, or null when the race goes on. */
   | { type: 'pause'; by: string | null }
-  | { type: 'garage' };
+  | { type: 'garage' }
+  /** Between two races, or at the end. `mine`: competitors at the computer that receives it. */
+  | { type: 'paddock'; championship: Championship; mine: number[] };
 
 /** Longest name of a computer. */
 const COMPUTER_NAME = 30;
@@ -64,7 +81,8 @@ function readHuman(value: unknown): HumanSetup | null {
 
 function readSeat(value: unknown): Seat | null {
   const human = readHuman(value);
-  return human && { ...human, ready: (value as Fields).ready === true };
+  const { ready, pick } = (human ? value : {}) as Fields;
+  return human && { ...human, ready: ready === true, pick: isWhole(pick, MAX_PLAYERS) ? pick : null };
 }
 
 /** All of them, or null if one is not valid. */
@@ -83,13 +101,46 @@ function readRace(value: unknown): RoomRace | null {
   return { track, weather, difficulty, laps };
 }
 
+function readChampionshipRoom(value: unknown): RoomChampionship | null {
+  if (!isFields(value) || !isWhole(value.round, ROUNDS + 1)) return null;
+  return { round: value.round, roster: readAll(value.roster, MAX_PLAYERS, readHuman) };
+}
+
+/** The best that the workshop can do. */
+const MOST_POINTS = 10 + WORKSHOP.prices.length * WORKSHOP.pointsPerLevel;
+
+function readGridPlace(value: unknown): GridPlace | null {
+  if (!isFields(value) || !isFields(value.stats)) return null;
+  const { driver, player, model, talent } = value;
+  const { extraBoost } = value.stats;
+  if (!isWhole(driver, DRIVERS.length) || !(player === null || isWhole(player, MAX_PLAYERS)) || !oneOf(CAR_IDS, model) || !isFraction(talent, 1)) return null;
+  if (!isWhole(extraBoost, WORKSHOP.maxBoost + 1)) return null;
+  const stats = { ...CARS[model], extraBoost };
+  for (const id of UPGRADE_IDS) {
+    const points = value.stats[id];
+    if (!isFraction(points, MOST_POINTS)) return null;
+    Object.assign(stats, { [id]: points });
+  }
+  return { driver, player, model, stats, talent };
+}
+
+/** Every car, and each player once. */
+function readGrid(value: unknown, players: number): GridPlace[] | null {
+  const grid = readAll(value, CAR_COUNT, readGridPlace);
+  if (grid?.length !== CAR_COUNT || new Set(grid.map(({ driver }) => driver)).size !== CAR_COUNT) return null;
+  const seated = grid.flatMap(({ player }) => player ?? []).sort();
+  return seated.length === players && seated.every((player, i) => player === i) ? grid : null;
+}
+
 function readSetup(value: unknown): RaceSetup | null {
   const race = readRace(value);
   if (!race || !isFields(value)) return null;
   const { seed, extraHold } = value;
   const players = readAll(value.players, MAX_PLAYERS, readHuman);
   if (!players?.length || !isWhole(seed, 2 ** 31) || !isFraction(extraHold, START.extraHold)) return null;
-  return { ...race, seed, extraHold, players };
+  if (value.grid === undefined) return { ...race, seed, extraHold, players };
+  const grid = readGrid(value.grid, players.length);
+  return grid && { ...race, seed, extraHold, players, grid };
 }
 
 const EVENTS: readonly RaceEvent['type'][] = ['go', 'over', 'boost', 'lap', 'collision', 'reset', 'jumpStart', 'finish', 'fault', 'retired'];
@@ -122,6 +173,10 @@ export function readGuestMessage(text: string): GuestMessage | null {
   const from = parse(text);
   if (from?.type === 'hello' && typeof from.build === 'string') return { type: 'hello', build: from.build, name: readComputerName(from.name) };
   if (from?.type === 'pause') return { type: 'pause', on: from.on === true };
+  if (from?.type === 'paddock') {
+    const outfits = readAll(from.outfits, MAX_PLAYERS, readOutfit);
+    return outfits && isWhole(from.round, ROUNDS) ? { type: 'paddock', round: from.round, ready: from.ready === true, outfits } : null;
+  }
   if (from?.type === 'seats') {
     const seats = readAll(from.seats, MAX_PLAYERS, readSeat);
     return seats && { type: 'seats', seats };
@@ -145,7 +200,12 @@ export function readHostMessage(text: string): HostMessage | null {
     });
     const names = readAll(from.names, MAX_PLAYERS, readComputerName);
     const race = readRace(from.race);
-    return seats && names && race && isWhole(from.you, 2 ** 31) ? { type, you: from.you, seats, names, race, racing: from.racing === true } : null;
+    return seats && names && race && isWhole(from.you, 2 ** 31) ? { type, you: from.you, seats, names, race, championship: readChampionshipRoom(from.championship), racing: from.racing === true } : null;
+  }
+  if (type === 'paddock') {
+    const championship = readChampionship(from.championship);
+    const mine = readAll(from.mine, MAX_PLAYERS, (i) => (isWhole(i, MAX_PLAYERS) && championship?.competitors[i]?.human ? i : null));
+    return championship && mine ? { type, championship, mine } : null;
   }
   if (!isWhole(id, 2 ** 16)) return null;
   if (type === 'race') {

@@ -20,6 +20,8 @@ export interface LobbyPlayer {
   row: number;
   /** The player is writing their name. */
   writing: boolean;
+  /** Which player of `Lobby.roster` they are. */
+  pick: number | null;
 }
 
 export const isKeyboard = (device: DeviceId): boolean => !device.startsWith('pad');
@@ -35,7 +37,9 @@ export class Lobby {
   /** Players of a running championship: that many, with their own cars. They only choose device and aids. */
   locked: number | null = null;
   /** Players at other computers, in a race over the network: they take places and colours too. */
-  elsewhere: readonly { color: number }[] = [];
+  elsewhere: readonly { color: number; pick: number | null }[] = [];
+  /** Players of a championship that goes on over the network: who comes in chooses which one they are. */
+  roster: readonly PlayerSetup[] | null = null;
 
   constructor(private readonly settings: Pick<Settings, 'players'>) {}
 
@@ -62,19 +66,26 @@ export class Lobby {
         players.forEach((_, i) => this.stopWriting(i));
         return 'leave';
       }
-      if (action === 'confirm' && players.length < (this.locked ?? MAX_PLAYERS - this.elsewhere.length)) {
-        players.push({ device, ready: false, row: this.locked === null ? FIRST_ROW : AIDS_ROW, writing: false });
+      if (action === 'confirm' && players.length < (this.locked ?? this.room)) {
+        players.push({ device, ready: false, row: this.firstRow, writing: false, pick: null });
+        this.givePick(players.length - 1);
       }
       return null;
     }
     if (player.writing) this.write(slot, action);
-    else if (action === 'confirm' && !player.ready && GARAGE_ROWS[player.row] === 'name') player.writing = true;
+    else if (action === 'confirm' && !player.ready && !this.roster && GARAGE_ROWS[player.row] === 'name') player.writing = true;
     else if (action === 'confirm') player.ready = true;
     else if (action === 'back') {
       if (player.ready) player.ready = false;
       else players.splice(slot, 1);
     } else if (!player.ready) {
       if (this.locked !== null) this.change(slot, AIDS_ROW, 1);
+      else if (this.roster && (action === 'up' || action === 'down')) player.row = player.row === 0 ? AIDS_ROW : 0;
+      else if (this.roster && player.row === 0) {
+        // From one free driver to the next, in both directions.
+        const choices = this.freePicks(slot);
+        if (choices.length > 0) player.pick = nextOf(choices, player.pick ?? 0, action === 'right' ? 1 : -1);
+      }
       else if (action === 'up' || action === 'down') {
         player.row = (player.row + (action === 'down' ? 1 : -1) + GARAGE_ROWS.length) % GARAGE_ROWS.length;
       } else this.change(slot, player.row, action === 'right' ? 1 : -1);
@@ -86,16 +97,52 @@ export class Lobby {
   reopen(locked: number | null = null): void {
     this.locked = locked;
     if (locked !== null) this.players.splice(locked);
-    for (const player of this.players) Object.assign(player, { ready: false, writing: false, row: locked === null ? FIRST_ROW : AIDS_ROW });
+    for (const player of this.players) Object.assign(player, { ready: false, writing: false, row: this.firstRow });
   }
 
-  /** Leaves the places that others took first, and the colours in `reserved`. */
-  makeRoom(reserved: readonly number[]): void {
-    this.players.splice(Math.max(0, MAX_PLAYERS - this.elsewhere.length));
+  private get firstRow(): number {
+    return this.locked !== null ? AIDS_ROW : this.roster ? 0 : FIRST_ROW;
+  }
+  /** Places for the players here. */
+  private get room(): number {
+    return Math.max(0, (this.roster?.length ?? MAX_PLAYERS) - this.elsewhere.length);
+  }
+
+  /** Leaves the places that others took first, with their colours or their drivers: those of `first`. */
+  makeRoom(first: readonly { color: number; pick: number | null }[]): void {
+    this.players.splice(this.room);
+    if (this.roster) {
+      const { length } = this.roster;
+      this.players.forEach((player, slot) => {
+        if (player.pick !== null && player.pick < length && first.every(({ pick }) => pick !== player.pick)) return;
+        this.givePick(slot);
+        // Somebody else, now: they have to confirm it.
+        player.ready = false;
+      });
+      return;
+    }
+    const reserved = first.map(({ color }) => color);
     this.players.forEach((_, slot) => {
       const setup = this.settings.players[slot] as PlayerSetup;
       if (reserved.includes(setup.color)) setup.color = nextOf(this.freeColors(slot), setup.color);
     });
+  }
+
+  /** The driver that looks most like this player, or the first one free. */
+  private givePick(slot: number): void {
+    const { roster } = this;
+    const player = this.players[slot];
+    const setup = this.settings.players[slot];
+    if (!roster || !player || !setup) return;
+    const free = this.freePicks(slot, false);
+    const same = (i: number): boolean => roster[i]?.name === setup.name;
+    player.pick = free.find((i) => same(i) && roster[i]?.color === setup.color) ?? free.find((i) => same(i) && setup.name !== '') ?? free[0] ?? null;
+  }
+
+  /** Drivers that nobody else has chosen. `own`: the present one too. */
+  private freePicks(slot: number, own = true): number[] {
+    const others = [...this.players.filter((_, i) => i !== slot), ...this.elsewhere].map(({ pick }) => pick);
+    return (this.roster ?? []).map((_, i) => i).filter((i) => !others.includes(i) && (own || i !== this.players[slot]?.pick));
   }
 
   /** Drops players whose controller is no longer there. */

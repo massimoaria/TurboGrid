@@ -76,12 +76,12 @@ const noUpgrades = (): Record<UpgradeId, number> => ({ speed: 0, acceleration: 0
 export const isFinished = ({ results }: Championship): boolean => results.length >= ROUNDS;
 
 /** Track of the next race; the last one when the championship is over. */
-export function nextTrack({ results }: Championship): string {
+export function nextTrack({ results }: Pick<Championship, 'results'>): string {
   return (TRACKS[Math.min(results.length, ROUNDS - 1)] as (typeof TRACKS)[number]).id;
 }
 
 /** Weather of the next race. Drawn from the seed: loading a saved game does not change it. */
-export function nextWeather({ weather, seed, results }: Championship): WeatherId {
+export function nextWeather({ weather, seed, results }: Pick<Championship, 'weather' | 'seed' | 'results'>): WeatherId {
   const round = Math.min(results.length, ROUNDS - 1);
   const rng = createRng((seed ^ 0x2545f491) + round * 7919);
   rng();
@@ -181,6 +181,21 @@ export function giveBack(competitor: Competitor, item: Purchase, before: Competi
   competitor.upgrades[item]--;
   competitor.money += WORKSHOP.prices[competitor.upgrades[item]] ?? 0;
   return true;
+}
+
+/** What the workshop changes on a car. */
+export type Outfit = Pick<Competitor, 'upgrades' | 'extraBoost'>;
+
+/** The competitor after buying all that is missing to get to `wanted`. Null if the money is not enough, or something had to be sold. */
+export function outfit(before: Competitor, wanted: Outfit): Competitor | null {
+  const after: Competitor = { ...before, upgrades: { ...before.upgrades } };
+  const levelOf = ({ upgrades, extraBoost }: Outfit, item: Purchase): number => (item === 'boost' ? extraBoost : upgrades[item]);
+  for (const item of [...UPGRADE_IDS, 'boost'] as const) {
+    const goal = levelOf(wanted, item);
+    while (levelOf(after, item) < goal) if (!buy(after, item)) return null;
+    if (levelOf(after, item) !== goal) return null;
+  }
+  return after;
 }
 
 /** Measured with the simulator: the AI brakes too early to gain anything from better brakes. */
