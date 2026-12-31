@@ -1,7 +1,7 @@
 # Stato del progetto
 
-**Fase attuale:** 7 (Rifinitura), completata nel codice. **In attesa della prova dell'utente.** Poi, se approvato, gioco in rete locale (fase 8).
-Fasi da 1 a 6 approvate dall'utente il 31/12/2026.
+**Fase attuale:** 8 (Rete locale), piano in `tasks/todo.md` **da approvare**: non iniziare prima.
+Fasi da 1 a 7 approvate dall'utente il 31/12/2026.
 
 Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
 Menu: su/giù e destra/sinistra (frecce, WASD o controller), Spazio, Invio o A/✕ conferma, Esc o B/○ indietro. M musica, N motore.

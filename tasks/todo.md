@@ -125,7 +125,50 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - [x] Scelta dei tasti di guida
 - [x] Lampi disattivabili, rispetto delle preferenze di sistema
 - [x] README, app per Mac e Windows, controlli automatici su GitHub
+- [x] **Stop: prova dell'utente** (approvata; Intermedio ritoccato)
+
+## Fase 8: Gioco in rete locale (piano, da approvare)
+
+**Obiettivo:** da 2 a 4 persone su computer diversi della stessa rete, Mac e Windows insieme, senza internet né account. Solo nell'app desktop: una pagina del browser non può ospitare una partita.
+
+### Scelte
+- **Un computer ospita e decide tutto.** Calcola la gara; gli altri inviano i comandi e ricevono le posizioni. Scartata l'alternativa di far calcolare la stessa gara a ogni computer: Mac ARM e Windows x64 possono differire nell'ultima cifra di seni e coseni, e un computer lento fermerebbe tutti.
+- **Al massimo 4 persone in tutto**, anche più di una per computer (per esempio 2 + 2). Le auto restano 12.
+- **Trasporto:** moduli `net` e `dgram` di Node nel processo principale di Electron, nessuna dipendenza nuova. TCP per stanza, eventi e risultati; UDP per comandi e posizioni, dove conta solo l'ultimo messaggio.
+- **Posizioni a 60 Hz**, stimate in circa 1 KB per messaggio, cioè circa 60 KB/s per ospite.
+- **Trovare la partita:** elenco automatico delle stanze sulla rete; in alternativa si scrive l'indirizzo mostrato da chi ospita.
+- **Ordine:** prima la gara singola, poi il campionato.
+
+### Regole
+- Pista, difficoltà, giri e meteo li sceglie chi ospita. Ognuno sceglie nome, auto, colore e aiuti sul proprio computer.
+- La pausa vale per tutti e mostra chi l'ha chiesta.
+- Se un ospite si scollega, la sua auto passa al PC; può rientrare dalla gara successiva. Se cade chi ospita, la gara finisce con un messaggio.
+- Il campionato si salva sul computer che ospita. I record si salvano sul computer di chi li ha fatti.
+- Versioni diverse del gioco non si collegano: un messaggio dice quale aggiornare.
+
+### Lavori
+- [ ] **8.1 Basi.** Avviare l'app Windows su GitHub in automatico (finora mai avviata). Separare la preparazione della gara (`startRace` in `main.ts`) dai dispositivi: dati semplici che si possono inviare
+- [ ] **8.2 Protocollo** (`src/net/`, senza Electron né grafica): messaggi, controlli su ogni dato ricevuto, copia della gara per gli ospiti. Test in Node con ritardi e messaggi persi simulati
+- [ ] **8.3 Collegamento** (`desktop/`): stanza, ricerca, indirizzo a mano, ponte ristretto fra gioco e rete. Il gioco che ospita non deve rallentare quando la finestra è coperta
+- [ ] **8.4 Schermate:** "Rete locale" nel menu → ospita / entra → garage condiviso → gara → risultati
+- [ ] **8.5 Gara in rete:** semaforo, pausa, scollegamenti, suoni ed effetti anche dagli ospiti. Misurare il ritardo dei comandi; se si sente, l'auto dell'ospite si muove subito e si corregge dopo
+- [ ] **Stop: prova dell'utente su due computer (gara singola)**
+- [ ] **8.6 Campionato in rete:** officina di ciascuno sul proprio computer, salvataggio e ripresa con le stesse persone
+- [ ] **8.7** README, note, nuovi installer
 - [ ] **Stop: prova dell'utente**
+
+### Completata quando
+- Due copie dell'app finiscono una gara e un campionato con la stessa classifica su entrambe.
+- Con 30 ms di ritardo e il 2% di messaggi persi la gara resta fluida; oltre, degrada senza bloccarsi.
+- Un ospite che sparisce non ferma gli altri; messaggi errati non bloccano il gioco.
+- Il gioco su un solo computer non cambia: stessi test, stessi risultati.
+
+### Rischi
+- **Permessi:** Windows chiede di autorizzare il firewall, macOS l'accesso alla rete locale. Senza firma digitale macOS potrebbe richiederlo a ogni versione. Serve una schermata che spieghi cosa fare.
+- **Reti che isolano i dispositivi** (scuole, alberghi, reti per ospiti): il collegamento non è possibile, va detto con chiarezza.
+- **Wi-Fi disturbato:** qualche scatto per chi è collegato male. Con il cavo il problema sparisce.
+- **Vantaggio di chi ospita:** i suoi comandi non hanno ritardo di rete.
+- Posso provare due copie sullo stesso Mac; due computer veri li può provare solo l'utente.
 
 ## Fasi successive
 
@@ -143,8 +186,6 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 `npm run sim` nasce in fase 2 anziché in fase 7: serve subito per provare l'IA su molte gare.
 
 ## Dopo la fase 7 (obiettivo finale dell'utente)
-
-**Gioco in rete locale** (domanda dell'utente): conviene progettarlo insieme all'app desktop, che può ospitare la partita senza programmi aggiuntivi. Da approvare prima di iniziare.
 
 App desktop per **Windows x64** e **macOS ARM**: fatta in anticipo su richiesta dell'utente, con Electron (`desktop/main.js`, `electron-builder.yml`). GitHub compila gli installer (`.github/workflows/package.yml`). Manca la firma digitale, a pagamento: senza, i due sistemi mostrano un avviso al primo avvio.
 
