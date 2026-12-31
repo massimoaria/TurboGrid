@@ -79,6 +79,8 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **Pozzanghere e ghiaccio** (richiesta dell'utente, `sim/patches.ts`, valori in `PATCHES`): posizioni decise dal seed, comparsa legata alla parte di gara percorsa dal primo. L'IA cerca di evitarle (`patchCost`). L'utente ha scritto "lungo il traguardo": inteso come lungo tutta la pista, traguardo compreso.
 - **Suoni del pubblico, della pioggia e dei menu**: livelli in `data/audio.ts`.
 
+- **Fine gara** (segnalazione dell'utente: "è rimasto freezato"): il gioco non era bloccato, ma dopo il traguardo e ai risultati quasi nessun comando rispondeva. Ora Spazio, Invio, Esc, A e Start portano ai risultati e poi avanti, dopo 1,2 s di lettura.
+
 ## Problemi aperti
 
 - **Base più facile sul bagnato:** il principiante simulato, con gli aiuti, vince 5-8 gare su 8 su alcune piste con pioggia o neve (sull'asciutto 1 su 8). Da valutare con persone vere; in fase 7 si può alzare il passo dell'IA sul bagnato.

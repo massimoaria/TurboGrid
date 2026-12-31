@@ -18,3 +18,4 @@
 
 - **Le schermate si guardano, non basta che il codice compili.** L'asfalto bagnato era quasi bianco per un segno invertito: nessun test lo vedeva.
 - **Ciò che si anima deve avere una posizione iniziale** anche quando l'animazione è spenta (dettagli ridotti).
+- **Ogni schermata deve rispondere ai tasti di conferma e di uscita**, anche le attese: se i comandi ovvi non fanno nulla, per chi gioca il gioco è bloccato. Provare i finali con tutti i tasti, non solo con quelli scritti nel suggerimento.

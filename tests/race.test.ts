@@ -147,6 +147,21 @@ describe('race rules', () => {
     expect(key).toEqual([...key].sort((a, b) => a - b));
   });
 
+  it('can be concluded as soon as every human has finished, not before', () => {
+    const race = createRace('base', 3, 2, [(r, i) => autopilot(r.world, i)]);
+    const human = CAR_COUNT - 1;
+    for (let i = 0; i < 120 * 10; i++) race.step();
+    race.conclude();
+    race.step();
+    expect(race.phase).toBe('racing');
+    expect(race.waiting).toBeNull();
+    while (race.waiting === null) race.step();
+    race.conclude();
+    expect(race.step().at(-1)).toEqual({ type: 'over' });
+    expect(race.time - race.finishTimes[human]!).toBeLessThan(0.1);
+    expect(race.standings).toHaveLength(CAR_COUNT);
+  });
+
   it('is deterministic', () => {
     const result = (seed: number): unknown => {
       const race = runToEnd(createRace('intermediate', seed, 2));

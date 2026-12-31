@@ -33,6 +33,9 @@ import { createGarageScreen } from './ui/screens/garage';
 import { createOptionsScreen, createRecordsScreen, createSetupScreen, createTitleScreen } from './ui/screens/menus';
 import { createWorkshop } from './ui/screens/workshop';
 
+/** Results and finish messages stay at least this long (s). */
+const READING_TIME = 1.2;
+
 async function start(): Promise<void> {
   const app = new Application();
   await app.init({
@@ -311,15 +314,31 @@ async function start(): Promise<void> {
   }
 
   function menuPress(device: DeviceId, action: MenuAction): void {
-    // A moment to see the results: whoever was pressing boost at the finish must not skip them.
-    if (current && championship && action === 'confirm' && overFor > 1.2) {
-      leave();
+    if (current) {
+      // Return in any case: the same press must not reach the screen that opens now.
+      if (action === 'confirm') goOn();
       return;
     }
     if (!screen) return;
     audio.onMenu(action);
     screen.press(device, action);
     save();
+  }
+
+  /**
+   * After the finish line: first to the results, then out of them. Returns false while somebody is racing.
+   * Not at once: whoever was pressing boost at the finish must not skip anything.
+   */
+  function goOn(): boolean {
+    if (!current || paused) return false;
+    const { race } = current;
+    if (race.phase === 'over') {
+      if (overFor > READING_TIME) leave();
+      return true;
+    }
+    if (race.waiting === null) return false;
+    if (race.waiting > READING_TIME) race.conclude();
+    return true;
   }
 
   function togglePause(): void {
@@ -362,7 +381,7 @@ async function start(): Promise<void> {
       lost = null;
       return;
     }
-    if (action === 'start') togglePause();
+    if (action === 'start' && !goOn()) togglePause();
     if (action === 'top') restart();
     if (action === 'back') leave();
     if (action === 'confirm') menuPress(device, 'confirm');
@@ -389,7 +408,9 @@ async function start(): Promise<void> {
   keyboard.onPress('KeyR', restart);
   keyboard.onPress('KeyQ', leave);
   keyboard.onPress('Escape', () => {
-    if (current) togglePause();
+    if (current) {
+      if (!goOn()) togglePause();
+    }
     // In the garage Esc first takes back the choices of the players at the keyboard.
     else menuPress(lobby.players.findLast((p) => isKeyboard(p.device))?.device ?? 'wasd', 'back');
   });

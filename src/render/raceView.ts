@@ -62,7 +62,8 @@ export class RaceView {
     this.lights.view.visible = race.phase === 'countdown' && !paused;
     this.lights.show(race.lights);
     const lost = lostPlayer !== null;
-    this.banner.show(paused ? (lost ? `P${lostPlayer}: ${t('padLost')}` : t('paused')) : this.message(), lost && paused ? t('padLostHint') : '');
+    const hint = paused ? (lost ? t('padLostHint') : '') : race.waiting !== null ? t('waitHint') : '';
+    this.banner.show(paused ? (lost ? `P${lostPlayer}: ${t('padLost')}` : t('paused')) : this.message(), hint);
     if (race.players.length > 1) for (const i of race.players) this.scene.cars[i]?.notify(this.playerMessage(i));
     if (race.phase === 'over' && !this.results) {
       this.results = this.view.addChild(createResults(race, this.field, this.points));

@@ -63,7 +63,9 @@ export class Race {
   /** Retired cars, the last to stop first. */
   private readonly retired: number[] = [];
   private readonly nextFault: number[];
+  /** When the last human crossed the line; null while somebody is still racing. */
   private humansDoneAt: number | null = null;
+  private concluded = false;
 
   constructor(
     track: Track,
@@ -90,6 +92,16 @@ export class Race {
     if (this.phase !== 'countdown') return 0;
     const elapsed = this.time + RACE.countdown + this.extraHold;
     return Math.min(START.lights, Math.floor(elapsed / START.lightInterval + 1e-9));
+  }
+
+  /** How long everybody has been waiting for the AI cars to arrive (s), or null if a human is still racing. */
+  get waiting(): number | null {
+    return this.phase === 'racing' && this.humansDoneAt !== null ? this.time - this.humansDoneAt : null;
+  }
+
+  /** The humans do not want to wait: the race ends at the next step, in the order on track. */
+  conclude(): void {
+    if (this.waiting !== null) this.concluded = true;
   }
 
   step(): RaceEvent[] {
@@ -190,6 +202,6 @@ export class Race {
     const humans = this.players;
     if (humans.length === 0) return this.time > this.laps * RACE.maxLapTime;
     if (humans.every((i) => this.finishTimes[i] !== null)) this.humansDoneAt ??= this.time;
-    return this.humansDoneAt !== null && this.time - this.humansDoneAt >= RACE.finishWindow;
+    return this.humansDoneAt !== null && (this.concluded || this.time - this.humansDoneAt >= RACE.finishWindow);
   }
 }

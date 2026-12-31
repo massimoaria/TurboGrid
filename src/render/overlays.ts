@@ -90,7 +90,7 @@ export class Banner {
   }
 
   show(message: string, hint = ''): void {
-    this.view.visible = message !== '';
+    this.view.visible = message !== '' || hint !== '';
     this.text.text = message;
     // Long messages must not cover the track more than needed.
     this.text.scale.set(message.length > 14 ? 0.6 : 1);
