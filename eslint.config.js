@@ -3,9 +3,10 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist', 'node_modules'] },
+  { ignores: ['dist', 'release', 'node_modules'] },
   js.configs.recommended,
   tseslint.configs.recommended,
+  { files: ['desktop/**/*.js'], languageOptions: { globals: { process: 'readonly', URL: 'readonly', Response: 'readonly' } } },
   {
     // The simulation must run in Node: no graphics, no UI, no audio.
     files: ['src/{sim,ai,data}/**/*.ts'],

@@ -1,7 +1,7 @@
 # Stato del progetto
 
-**Fase attuale:** 6 (Aspetto e suono), completata nel codice. **In attesa della prova dell'utente:** non iniziare la fase 7 prima della conferma.
-Fasi da 1 a 5 approvate dall'utente il 31/12/2026.
+**Fase attuale:** 7 (Rifinitura), in corso.
+Fasi da 1 a 6 approvate dall'utente il 31/12/2026.
 
 Avvio: `npm run dev`. Titolo → gara singola (pista, difficoltà, giri, meteo) → garage (ognuno entra con il suo dispositivo e sceglie nome, auto, colore, aiuti) → gara. Dal titolo anche campionato, carica partita (se esiste un salvataggio), record e opzioni.
 Menu: su/giù e destra/sinistra (frecce, WASD o controller), Spazio, Invio o A/✕ conferma, Esc o B/○ indietro. M musica, N motore.
@@ -28,7 +28,7 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - Fascia HUD in alto di 64 u; le piste stanno sotto.
 - Fuori pista vale la superficie "erba" anche nel deserto, dove è disegnata come sabbia.
 - Giro diviso in 8 checkpoint da passare in ordine: i tagli non contano.
-- App desktop per Windows x64 e macOS ARM: è l'obiettivo finale dell'utente, dopo la fase 7.
+- **App desktop** (richiesta dell'utente): Electron, perché ha lo stesso motore grafico e gli stessi calcoli su Mac e Windows. La pagina è servita da `game://turbogrid`, così i salvataggi restano fra una versione e l'altra. Non cambiare quell'indirizzo né `appId`.
 - **Gioco in rete locale** (domanda dell'utente, da progettare con l'app desktop): più PC, uno ospita. L'app può contenere il programma che ospita. La simulazione deterministica permette di scambiare solo i comandi; va verificato che Mac e Windows diano gli stessi risultati numerici.
 
 - Boost di 2 s invece di 1,2: chiesto dall'utente dopo la prima prova.

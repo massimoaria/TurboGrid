@@ -1,0 +1,27 @@
+appId: io.github.massimoaria.turbogrid
+productName: Turbo Grid
+artifactName: TurboGrid-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+# The game is already bundled in dist: no packages are needed.
+files:
+  - dist/**
+  - desktop/**
+  - '!node_modules/**'
+electronLanguages: [it, en, en-US]
+publish: null
+mac:
+  category: public.app-category.racing-games
+  target:
+    - target: dmg
+      arch: [arm64]
+  # Ad hoc: enough to run on Apple silicon, not enough to avoid the warning at the first start.
+  identity: '-'
+  hardenedRuntime: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

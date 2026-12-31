@@ -117,7 +117,7 @@ Revisione: nel browser le gare 1, 2 e 8 sono state corse con comandi simulati, i
 - [x] Meteo a scelta o a sorpresa (richiesta dell'utente)
 - [x] Pozzanghere e lastre di ghiaccio che nascono in gara (richiesta dell'utente)
 - [x] Lint, build, test, prova nel browser, prestazioni
-- [ ] **Stop: prova dell'utente**
+- [x] **Stop: prova dell'utente** (approvata; corretti i comandi a fine gara)
 
 ## Fasi successive
 
@@ -138,7 +138,7 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 
 **Gioco in rete locale** (domanda dell'utente): conviene progettarlo insieme all'app desktop, che può ospitare la partita senza programmi aggiuntivi. Da approvare prima di iniziare.
 
-App desktop per **Windows x64** e **macOS ARM**, a partire dalla stessa build web. Da scegliere allora: Electron (stesso motore grafico ovunque, circa 100 MB o più) o Tauri (pochi MB, usa WebView2 / WebKit di sistema). Da valutare anche la firma digitale, senza la quale i due sistemi mostrano avvisi all'avvio. Fino ad allora: percorsi relativi nella build e nessuna dipendenza da un server.
+App desktop per **Windows x64** e **macOS ARM**: fatta in anticipo su richiesta dell'utente, con Electron (`desktop/main.js`, `electron-builder.yml`). GitHub compila gli installer (`.github/workflows/package.yml`). Manca la firma digitale, a pagamento: senza, i due sistemi mostrano un avviso al primo avvio.
 
 ## Revisione
 
