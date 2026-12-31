@@ -1,6 +1,6 @@
 # Turbo Grid: piano di lavoro
 
-Stato: **piano in attesa di approvazione**. Nessun codice scritto.
+Stato: **piano approvato il 31/12/2026, fase 1 completata, in attesa della prova di guida**.
 Le specifiche stanno in `CLAUDE.md`; qui ci sono solo ordine dei lavori, scelte e verifiche.
 
 ## Versioni
@@ -27,35 +27,35 @@ Le specifiche stanno in `CLAUDE.md`; qui ci sono solo ordine dei lavori, scelte 
 Obiettivo: guidare un'auto da soli sull'Ovale del Sole, e divertirsi.
 
 ### 1.1 Progetto
-- [ ] `package.json`, `tsconfig` strict, Vite, Vitest, ESLint; comandi `dev`, `build`, `test`, `lint`
-- [ ] Regola ESLint: `sim/`, `ai/`, `data/` non importano PixiJS, `render/`, `ui/`, `audio/`; vietati `Math.random`, `Date`, `performance` in `sim/` e `ai/`
-- [ ] `node_modules` e `dist` esclusi dalla sincronizzazione Dropbox
-- [ ] `PROGRESS.md`
+- [x] `package.json`, `tsconfig` strict, Vite, Vitest, ESLint; comandi `dev`, `build`, `test`, `lint`
+- [x] Regola ESLint: `sim/`, `ai/`, `data/` non importano PixiJS, `render/`, `ui/`, `audio/`; vietati `Math.random`, `Date`, `performance` in `sim/` e `ai/`
+- [x] `node_modules` e `dist` esclusi dalla sincronizzazione Dropbox
+- [x] `PROGRESS.md`
 
 ### 1.2 Nucleo e pista
-- [ ] `core/loop.ts`: passo fisso 120 Hz con accumulatore, limite ai passi arretrati, fattore di interpolazione
-- [ ] `core/rng.ts`: generatore con seed
-- [ ] `data/tracks/`: tipo `TrackDef` e Ovale del Sole
-- [ ] `sim/track.ts`: spline chiusa campionata a distanza costante; per un punto dà progresso, distanza dal centro e superficie
+- [x] `core/loop.ts`: passo fisso 120 Hz con accumulatore, limite ai passi arretrati, fattore di interpolazione
+- [x] `core/rng.ts`: generatore con seed
+- [x] `data/tracks/`: tipo `TrackDef` e Ovale del Sole
+- [x] `sim/track.ts`: spline chiusa campionata a distanza costante; per un punto dà progresso, distanza dal centro e superficie
 
 ### 1.3 Fisica
-- [ ] `data/tuning.ts`: tutte le costanti di guida, con unità di misura
-- [ ] `sim/car.ts`: velocità longitudinale e laterale, aderenza limitata, sterzo dipendente dalla velocità, freno, retromarcia, boost
-- [ ] Derapata: a sterzo pieno si supera di poco il limite di aderenza; rilasciando, l'auto si riallinea da sola
+- [x] `data/tuning.ts`: tutte le costanti di guida, con unità di misura
+- [x] `sim/car.ts`: velocità longitudinale e laterale, aderenza limitata, sterzo dipendente dalla velocità, freno, retromarcia, boost
+- [x] Derapata: a sterzo pieno si supera di poco il limite di aderenza; rilasciando, l'auto si riallinea da sola
 
 ### 1.4 Comandi e grafica
-- [ ] `input/keyboard.ts`: entrambi i set di tasti via `KeyboardEvent.code`; tasti rilasciati se la finestra perde il focus
-- [ ] `render/`: scena 1920 × 1080 scalata in 16:9, pista, cordoli, auto con ombra e ruote sterzanti, segni di gomma essenziali
-- [ ] Tempo sul giro attuale e migliore; tasto R per tornare al via
-- [ ] Pannello di regolazione (solo in sviluppo): cursori per le costanti principali e copia dei valori
+- [x] `input/keyboard.ts`: entrambi i set di tasti via `KeyboardEvent.code`; tasti rilasciati se la finestra perde il focus
+- [x] `render/`: scena 1920 × 1080 scalata in 16:9, pista, cordoli, auto con ombra e ruote sterzanti, segni di gomma essenziali
+- [x] Tempo sul giro attuale e migliore; tasto R per tornare al via
+- [x] Pannello di regolazione (solo in sviluppo): cursori per le costanti principali e copia dei valori
 
 ### 1.5 Verifica
-- [ ] Test: stesso seed e stessi input danno lo stesso stato finale
-- [ ] Test: velocità massima, spazio di frenata, sterzo nullo da fermi, rallentamento sull'erba
-- [ ] Test: dopo una derapata l'auto si riallinea entro un tempo limite, senza testacoda
-- [ ] Test: un pilota automatico minimo (solo nei test) chiude il giro in 12-22 s
-- [ ] `lint`, `test`, `build` senza errori
-- [ ] Prova nel browser: schermata, console, fps
+- [x] Test: stesso seed e stessi input danno lo stesso stato finale
+- [x] Test: velocità massima, spazio di frenata, sterzo nullo da fermi, rallentamento sull'erba
+- [x] Test: dopo una derapata l'auto si riallinea entro un tempo limite, senza testacoda
+- [x] Test: un pilota automatico minimo (solo nei test) chiude il giro in 12-22 s
+- [x] `lint`, `test`, `build` senza errori
+- [x] Prova nel browser: schermata, console, fps
 - [ ] **Stop: prova di guida dell'utente**
 
 ## Fasi successive
@@ -73,6 +73,13 @@ Il piano dettagliato di ciascuna si scrive al suo inizio.
 
 `npm run sim` nasce in fase 2 anziché in fase 7: serve subito per provare l'IA su molte gare.
 
+## Dopo la fase 7 (facoltativo, richiesto dall'utente)
+
+App desktop per **Windows x64** e **macOS ARM**, a partire dalla stessa build web. Da scegliere allora: Electron (stesso motore grafico ovunque, circa 100 MB o più) o Tauri (pochi MB, usa WebView2 / WebKit di sistema). Da valutare anche la firma digitale, senza la quale i due sistemi mostrano avvisi all'avvio. Fino ad allora: percorsi relativi nella build e nessuna dipendenza da un server.
+
 ## Revisione
 
-Da compilare a fine fase.
+### Fase 1
+- Pista allungata da 4326 a 4643 u: con la prima versione il giro durava 11,8 s, sotto il minimo di 12.
+- Sterzo reso più pronto dopo il confronto con un pilota simulato che usa solo tasti: a 150 ms di reazione il tempo fuori pista scende da 20% a 10%.
+- La sensazione di guida resta da giudicare dall'utente.
