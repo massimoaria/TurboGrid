@@ -12,7 +12,7 @@ interface Chip {
   background: Graphics;
   swatch: Graphics;
   code: BitmapText;
-  shown: number;
+  shown: string;
 }
 
 /** Top strip: the player's data on the left, live standings on the right. */
@@ -62,21 +62,27 @@ export class Hud {
     swatch.position.set(x + 8, 34);
     const code = this.value(x + 26, 31, 18);
     this.view.addChild(background, createText(String(place + 1), x + 8, 12, 14, 0xb9bdc9, '700'), swatch, code);
-    return { background, swatch, code, shown: -1 };
+    return { background, swatch, code, shown: '' };
   }
 
   private updateChip(place: number, index: number): void {
     const chip = this.chips[place];
     const entry = this.entries[index];
-    if (!chip || !entry || chip.shown === index) return;
-    chip.shown = index;
+    const entrant = this.race.world.entrants[index];
+    if (!chip || !entry || !entrant) return;
+    const status = entrant.out ? 'out' : entrant.fault ? 'fault' : '';
+    const key = `${index}${status}`;
+    if (chip.shown === key) return;
+    chip.shown = key;
     chip.background
       .clear()
       .roundRect(0, 0, this.chipWidth - 4, HUD_HEIGHT - 16, 5)
       .fill(entry.human ? 0x5a5e6e : 0x24262e);
     if (entry.human) chip.background.stroke({ color: 0xffffff, width: 2 });
     chip.swatch.clear().roundRect(0, 0, 12, 14, 3).fill(entry.livery.color).stroke({ color: 0xffffff, width: 1, alpha: 0.6 });
-    chip.code.text = entry.livery.code;
+    // Words and signs, not just colours: OUT for a retired car, ! for one in trouble.
+    chip.code.text = status === 'out' ? t('retiredShort') : entry.livery.code + (status === 'fault' ? '!' : '');
+    for (const part of [chip.background, chip.swatch, chip.code]) part.alpha = status === 'out' ? 0.45 : 1;
   }
 
   private drawBoost(charges: number, total: number): void {

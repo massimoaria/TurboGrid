@@ -1,6 +1,7 @@
 import { Application, Container } from 'pixi.js';
+import { withAssist } from './ai/assist';
 import { createField } from './ai/field';
-import { buildRacingLines } from './ai/racingLine';
+import { buildRacingLines, type RacingLine } from './ai/racingLine';
 import { FixedStepper } from './core/loop';
 import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from './data/difficulty';
 import { DEFAULT_LAPS } from './data/race';
@@ -11,6 +12,7 @@ import { combine, GamepadInput } from './input/gamepad';
 import { Keyboard, SINGLE_PLAYER_KEYS } from './input/keyboard';
 import { RaceView } from './render/raceView';
 import { createTrackView } from './render/trackView';
+import type { Command } from './sim/car';
 import { Race } from './sim/race';
 import { buildTrack } from './sim/track';
 
@@ -50,19 +52,26 @@ async function start(): Promise<void> {
     () => (paused = true),
   );
 
-  let difficulty: DifficultyId = 'intermediate';
+  let difficulty: DifficultyId = 'base';
+  let aidsWanted = true;
+  const idealLine = lines.find((line) => line.shift === 0) as RacingLine;
   const createRace = (): { race: Race; view: RaceView } => {
+    const { assist } = DIFFICULTIES[difficulty];
+    const hasAids = assist.steering > 0 || assist.braking > 0;
+    const input = (): Command => combine(keyboard.command(SINGLE_PLAYER_KEYS), gamepad.command);
+    const human = aidsWanted ? withAssist(input, assist, track, idealLine, tuning) : input;
     const field = createField({
       track,
       lines,
       difficulty: DIFFICULTIES[difficulty],
       // The race itself is deterministic; only the choice of the seed is not.
       seed: Math.floor(Math.random() * 2 ** 31),
-      humans: [() => combine(keyboard.command(SINGLE_PLAYER_KEYS), gamepad.command)],
+      humans: [human],
     });
     const race = new Race(track, tuning, field, DEFAULT_LAPS);
     const player = field.findIndex((entry) => entry.human);
-    return { race, view: new RaceView(race, field, player, difficulty, app.renderer) };
+    const aids = !hasAids ? 'none' : aidsWanted ? 'on' : 'off';
+    return { race, view: new RaceView(race, field, player, difficulty, aids, app.renderer) };
   };
   let current = createRace();
   scene.addChild(current.view.view);
@@ -79,6 +88,10 @@ async function start(): Promise<void> {
   };
   keyboard.onPress('KeyR', restart);
   keyboard.onPress('Escape', togglePause);
+  keyboard.onPress('KeyH', () => {
+    aidsWanted = !aidsWanted;
+    restart();
+  });
   gamepad.onPress('top', restart);
   gamepad.onPress('start', togglePause);
   DIFFICULTY_IDS.forEach((id, i) => {
@@ -97,7 +110,7 @@ async function start(): Promise<void> {
   app.ticker.add((ticker) => {
     gamepad.poll();
     if (!paused) alpha = stepper.advance(ticker.elapsedMS / 1000);
-    current.view.update(alpha, paused);
+    current.view.update(alpha, paused, ticker.elapsedMS / 1000);
   });
 
   if (import.meta.env.DEV) {

@@ -2,14 +2,15 @@ import { createRng } from '../core/rng';
 import { AI } from '../data/ai';
 import type { Difficulty } from '../data/difficulty';
 import type { Personality } from '../data/drivers';
+import { INCIDENTS } from '../data/incidents';
 import { DRAFT } from '../data/race';
 import { SIM_DT } from '../data/world';
-import { SURFACES } from '../data/surfaces';
-import { fullLockYaw, type Command } from '../sim/car';
+import type { Command } from '../sim/car';
 import { approach, clamp, mod, wrapAngle, wrapDistance } from '../sim/math';
 import type { Controller, Race } from '../sim/race';
 import { sampleAt, type Track } from '../sim/track';
 import { speedProfile, type RacingLine } from './racingLine';
+import { lookahead, steerTowards } from './steering';
 
 interface AiOptions {
   track: Track;
@@ -19,7 +20,7 @@ interface AiOptions {
   seed: number;
 }
 
-type Mistake = { kind: 'late' | 'lift' | 'wide'; left: number; side: number };
+type Mistake = { kind: 'late' | 'lift' | 'wide' | 'off'; left: number; side: number };
 
 /** Speed below which a racing car is considered blocked (u/s), and for how long (s). */
 const BLOCKED_SPEED = 15;
@@ -34,8 +35,8 @@ export function createAiDriver(options: AiOptions): Controller {
   // Everyone has good and bad days: without them, the grid order would decide the race.
   // The best form reaches the quota of the level, never more.
   const badDay = rng();
-  const quota = difficulty.cornerQuota * (1 - AI.formCorners * badDay);
-  const cruise = 1 - AI.formStraights * badDay;
+  const quota = difficulty.cornerQuota * (1 - difficulty.spread * badDay);
+  const cruise = difficulty.speedQuota * (1 - difficulty.spread * badDay);
   const mistakeRate = (difficulty.mistakesPerLap * (1.6 - 1.2 * personality.consistency)) / AI.mistakeLapTime;
   const firstShift = (lines[0] as RacingLine).shift;
   const shiftStep = (lines[1] as RacingLine).shift - firstShift;
@@ -80,6 +81,7 @@ export function createAiDriver(options: AiOptions): Controller {
       for (let i = 0; i < entrants.length; i++) {
         if (i === me) continue;
         const other = entrants[i]!;
+        if (other.out) continue;
         const gap = wrapDistance(other.position.progress - progress, track.length);
         if (gap < -AI.contactGap || gap > range) continue;
         const laneLateral = lateralAt(progress + Math.max(gap, 0), lane);
@@ -109,6 +111,7 @@ export function createAiDriver(options: AiOptions): Controller {
     for (let i = 0; i < entrants.length; i++) {
       if (i === me) continue;
       const other = entrants[i]!;
+      if (other.out) continue;
       const gap = wrapDistance(other.position.progress - progress, track.length);
       if (gap <= 0 || gap > 220) continue;
       if (Math.abs(other.position.lateral - lateral) > 19) continue;
@@ -138,14 +141,14 @@ export function createAiDriver(options: AiOptions): Controller {
   /** Is there a car to overtake just ahead? */
   const hasTarget = (race: Race, me: number, progress: number): boolean =>
     race.world.entrants.some((other, i) => {
-      if (i === me) return false;
+      if (i === me || other.out) return false;
       const gap = wrapDistance(other.position.progress - progress, track.length);
       return gap > 0 && gap < AI.boostAttackRange;
     });
 
   return (race, me): Command => {
     const { world } = race;
-    const { car, position, lap } = world.entrants[me]!;
+    const { car, position, lap, fault } = world.entrants[me]!;
     if (!profiles) {
       profiles = lines.map((line) => speedProfile(line, world.tuning, quota));
       const times = lines.map((line, k) =>
@@ -183,40 +186,55 @@ export function createAiDriver(options: AiOptions): Controller {
     } else if (rng() < mistakeRate * SIM_DT) {
       const kind = (['late', 'lift', 'wide'] as const)[Math.floor(rng() * 3)] ?? 'lift';
       mistake = { kind, left: 0.5 + 0.5 * rng(), side: rng() > 0.5 ? 1 : -1 };
+    } else if (rng() < (difficulty.offsPerRace / (race.laps * AI.mistakeLapTime)) * SIM_DT) {
+      // Runs wide, towards the outside of the bend.
+      const [min, max] = INCIDENTS.offTime;
+      mistake = { kind: 'off', left: min + (max - min) * rng(), side: position.sample.curvature > 0 ? -1 : 1 };
     }
 
     // Steering: aim at a point ahead on the chosen path.
-    const reach = AI.lookaheadBase + speed * AI.lookaheadTime;
-    const aim = sampleAt(track, progress + reach);
+    const reach = lookahead(speed);
+    const { halfWidth } = sampleAt(track, progress + reach);
     const drift = mistake?.kind === 'wide' ? 22 * mistake.side : 0;
-    const aimLateral = clamp(lateralAt(progress + reach, shift) + drift, -aim.halfWidth, aim.halfWidth);
-    const dx = aim.x - aim.ty * aimLateral - car.x;
-    const dy = aim.y + aim.tx * aimLateral - car.y;
-    const aimError = wrapAngle(Math.atan2(dy, dx) - car.heading);
-    const yaw = (2 * speed * Math.sin(clamp(aimError, -1.5, 1.5))) / Math.hypot(dx, dy);
-    const available = fullLockYaw(Math.max(speed, 20), SURFACES[car.surface].grip, false, world.tuning);
-    const steer = clamp(yaw / available, -1, 1);
+    let aimLateral = clamp(lateralAt(progress + reach, shift) + drift, -halfWidth, halfWidth);
+    if (mistake?.kind === 'off') aimLateral = mistake.side * (halfWidth + 60);
+    const steer = steerTowards(track, car, progress, reach, aimLateral, world.tuning);
 
     // Pace: profile of the chosen path, adjusted by gap, mistakes and traffic.
     let pace = 1;
     const human = race.leadingHumanDistance();
     if (human !== null) {
-      pace -= difficulty.rubberBand * clamp((lap.distance - human) / (track.length * 0.4), -1, 1);
+      const lead = clamp((lap.distance - human) / (track.length * AI.humanGapRange), -1, 1);
+      pace -= lead > 0 ? difficulty.waitForHumans * lead : difficulty.chaseHumans * lead;
     }
     if (mistake?.kind === 'late') pace *= 1.1;
     const planned = blend(profiles, progress + speed * 0.04, shift);
     // On the straights the limit is the engine: a slower pace is a share of what the car can do now.
     const { topSpeed, boostTopSpeed } = world.tuning;
     const reachable = topSpeed * (car.boostLeft > 0 ? boostTopSpeed : 1) * (1 + DRAFT.topSpeed * car.draft);
-    const sought = cruise * Math.min(pace, 1);
+    const sought = Math.min(cruise * pace, 1);
     const straight = sought < 1 ? reachable * sought : Infinity;
-    const limit = Math.min(planned * Math.min(pace, 1.1), straight, followLimit(race, me));
+    const road = Math.min(planned * pace, followLimit(race, me));
+    const limit = Math.min(road, straight);
     const excess = speed - limit;
     let throttle = excess < 0 ? clamp(-excess / 8, 0.15, 1) : 0;
     if (mistake?.kind === 'lift') throttle *= 0.4;
     const brake = excess > 5 ? clamp((excess - 5) / 30, 0.1, 1) : 0;
 
-    const boost = !mistake && wantsBoost(race, me, progress, speed, limit);
+    if (fault?.kind === 'retirement') {
+      // Out of the race: pull over on the wider side and stop there.
+      const { wallLeft, wallRight } = position.sample;
+      const side = wallLeft > wallRight ? -1 : 1;
+      const pullOver = side * (Math.max(wallLeft, wallRight) - 14);
+      return {
+        throttle: speed < 90 && car.surface !== 'grass' ? 1 : 0,
+        brake: car.surface === 'grass' ? 0.6 : speed > 200 ? 0.3 : 0,
+        steer: steerTowards(track, car, progress, reach, pullOver, world.tuning),
+        boost: false,
+      };
+    }
+
+    const boost = !mistake && wantsBoost(race, me, progress, speed, road);
     if (boost) {
       const total = world.tuning.boostCharges;
       nextBoostAt = planBoost(total - car.boostCharges + 1, total);

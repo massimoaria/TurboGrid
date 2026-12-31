@@ -34,7 +34,7 @@ for (const def of tracks) {
   const track = buildTrack(def);
   const lines = buildRacingLines(track);
   for (const difficulty of difficulties) {
-    const total = { laps: 0, best: 0, collisions: 0, resets: 0, finished: 0, spread: 0, gained: 0, cars: 0 };
+    const total = { laps: 0, best: 0, collisions: 0, resets: 0, finished: 0, retired: 0, spread: 0, gained: 0, cars: 0 };
     for (let r = 0; r < Number(values.races); r++) {
       const seed = Number(values.seed) + r;
       raceId++;
@@ -51,6 +51,7 @@ for (const def of tracks) {
           ].join(','),
         );
         total.cars++;
+        if (race.world.entrants[car]!.out) total.retired++;
         total.best += lap.best ?? 0;
         total.collisions += collisions;
         total.resets += resets;
@@ -60,11 +61,12 @@ for (const def of tracks) {
           total.laps += time / race.laps;
         }
       });
-      total.spread += (race.finishTimes[race.standings.at(-1)!] ?? 0) - (race.finishTimes[race.standings[0]!] ?? 0);
+      const times = race.finishTimes.filter((t) => t !== null);
+      total.spread += Math.max(...times) - Math.min(...times);
     }
     const per = (x: number): string => (x / total.cars).toFixed(2);
     console.log(
-      `${track.id} ${difficulty}: finished ${total.finished}/${total.cars}, avg lap ${(total.laps / total.finished).toFixed(2)}, ` +
+      `${track.id} ${difficulty}: finished ${total.finished}/${total.cars}, retired ${total.retired}, avg lap ${(total.laps / total.finished).toFixed(2)}, ` +
         `best lap ${per(total.best)}, first-last ${(total.spread / Number(values.races)).toFixed(1)} s, places changed ${per(total.gained)}, ` +
         `collisions ${per(total.collisions)}, resets ${per(total.resets)} (per car)`,
     );

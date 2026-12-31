@@ -155,16 +155,21 @@ Ogni pilota IA ha nome e personalità (aggressività, costanza, uso del boost), 
 
 | Parametro | Base | Intermedio | Avanzato | Pro | Super Pro |
 |---|---|---|---|---|---|
-| Quota della velocità limite in curva | 80% | 87% | 93% | 97% | 100% |
+| Quota della velocità massima sui rettilinei | 74% | 80% | 90% | 96% | 100% |
+| Quota della velocità limite in curva | 75% | 82% | 90% | 97% | 100% |
+| Differenza di passo fra il migliore e il peggiore | 14% | 10% | 7% | 5% | 3% |
 | Errori medi per giro | 1,5 | 1,0 | 0,5 | 0,2 | 0,05 |
 | Aggressività nei sorpassi | Minima | Bassa | Media | Alta | Molto alta |
 | Uso del boost | Casuale | Semplice | Buono | Molto buono | Ottimale |
-| Compensazione del distacco | ±6% | ±4% | ±2% | No | No |
+| Uscite di pista per auto e per gara | 0,35 | 0,30 | 0,25 | 0,20 | 0,12 |
+| Attesa di chi è indietro | 14% | 8% | 3% | No | No |
+| Rincorsa di chi è davanti | 3% | 3% | 2% | No | No |
 | Aiuti all'umano | Sterzo e frenata | Frenata leggera | No | No | No |
 
 - La compensazione del distacco modifica la velocità che l'IA *cerca* di tenere, mai i limiti fisici dell'auto.
 - **L'IA non bara**, nemmeno a Super Pro: stessa fisica, stesso boost, stesse regole.
-- Base deve essere vincibile da chi gioca per la prima volta; Super Pro deve impegnare un giocatore esperto.
+- **Imprevisti dell'IA:** ogni tanto le auto guidate dal PC escono di pista, hanno un calo di potenza temporaneo o si ritirano per guasto. Mai le auto degli umani. Un'auto ritirata accosta, non ostacola nessuno e viene classificata in fondo.
+- Base deve essere vincibile da chi gioca per la prima volta, anche da ragazzini senza esperienza, con gli aiuti attivi; Super Pro deve impegnare un giocatore esperto.
 - Gli aiuti si possono disattivare. Con più giocatori la difficoltà è comune, gli aiuti sono individuali.
 
 ## 8. Regole di gara

@@ -17,9 +17,8 @@ export const AI = {
   passClearance: 25,
   /** Bumper-to-bumper distance: centre to centre (u). */
   contactGap: 42,
-  /** Largest loss of pace on a driver's bad day, in bends and on straights (share). */
-  formCorners: 0.06,
-  formStraights: 0.04,
+  /** Gap to the humans at which waiting or chasing is at its strongest (laps). */
+  humanGapRange: 0.3,
   /** Typical lap duration used to spread mistakes over time (s). */
   mistakeLapTime: 14,
   /** Free road needed before spending a boost (s). */

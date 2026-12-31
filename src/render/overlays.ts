@@ -15,16 +15,21 @@ function centred(text: string, y: number, fontSize: number, color?: number): Con
   return node;
 }
 
+/** Driving aids: `none` when the difficulty does not offer them. */
+export type AidsStatus = 'on' | 'off' | 'none';
+const AIDS_TEXT = { on: 'aidsOn', off: 'aidsOff', none: 'aidsNone' } as const;
+
 /** Controls and difficulty, shown before the start and during a pause. */
-export function createHelp(difficulty: DifficultyId): Container {
+export function createHelp(difficulty: DifficultyId, aids: AidsStatus): Container {
   const help = new Container();
   help.addChild(
-    new Graphics().roundRect(CENTRE - 400, 545, 800, 270, 14).fill(PANEL),
+    new Graphics().roundRect(CENTRE - 400, 545, 800, 290, 14).fill(PANEL),
     centred(t('helpDrive'), 580, 22),
     centred(t('helpBoost'), 614, 22),
     centred(t('helpPadDrive'), 664, 22),
     centred(t('helpPadBoost'), 698, 22),
-    centred(`${t('helpDifficulty')} (${t(difficulty)})`, 768, 22, 0xffd84d),
+    centred(`${t('helpDifficulty')} (${t(difficulty)})`, 762, 22, 0xffd84d),
+    centred(t(AIDS_TEXT[aids]), 800, 22, 0xffd84d),
   );
   return help;
 }
@@ -63,7 +68,8 @@ export function createResults(race: Race, field: readonly FieldEntry[]): Contain
     const color = entry.human ? 0xffd84d : 0xffffff;
     if (entry.human) view.addChild(new Graphics().roundRect(left + 12, y - 3, width - 24, row - 2, 5).fill(0x3a3d49));
     const time = race.finishTimes[index] ?? null;
-    const shown = time === null ? '—' : place === 0 ? formatTime(time) : `+${(time - winner).toFixed(2)}`;
+    const out = race.world.entrants[index]?.out ?? false;
+    const shown = out ? t('retired') : time === null ? '—' : place === 0 ? formatTime(time) : `+${(time - winner).toFixed(2)}`;
     view.addChild(
       createText(String(place + 1), left + 28, y, 20, color),
       new Graphics().roundRect(left + 70, y + 4, 14, 16, 3).fill(entry.livery.color).stroke({ color: 0xffffff, width: 1, alpha: 0.6 }),

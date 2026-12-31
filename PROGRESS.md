@@ -3,7 +3,7 @@
 **Fase attuale:** 2 (Gara), completata nel codice. **In attesa della prova dell'utente**: non iniziare la fase 3 prima della conferma.
 Fase 1 (Guida) approvata dall'utente il 31/12/2026.
 
-Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
+Avvio: `npm run dev`. Comandi: WASD o frecce, Spazio/Invio boost, R nuova gara, Esc pausa, 1-5 nuova gara con quella difficoltà, H aiuti alla guida, T pannello di regolazione (solo in sviluppo). Controller: grilletti gas/freno, levetta o croce direzionale per lo sterzo, A/✕ boost, Y/△ nuova gara, Start pausa.
 
 Simulatore: `npm run sim -- --difficulty all --races 20`. Per molte gare lanciare un processo per difficoltà, in parallelo.
 
@@ -37,12 +37,16 @@ Tutte le costanti sono in `src/data/tuning.ts`. Il pannello (T) le cambia dal vi
 - **12 auto e fino a 4 giocatori** (richiesta dell'utente). Punti ai primi 10. Al massimo 2 giocatori da tastiera. Ogni colore umano (P1-P4) appartiene a un pilota IA, che resta fuori quando quel giocatore corre.
 - Muri a distanza fissa dalla linea centrale (`runoff` nella pista): l'interno della pista non è più raggiungibile.
 - L'IA usa solo il comando `{ throttle, brake, steer, boost }`. Il suo profilo di velocità contiene curve e frenate ma non l'accelerazione: quella la decide la fisica, altrimenti il pilota si tratterrebbe durante boost e scia.
-- Ogni pilota IA ha una "forma" casuale a ogni gara (`formCorners`, `formStraights` in `data/ai.ts`), sempre sotto il limite dell'auto.
+- **Difficoltà rifatta** dopo la prova dell'utente (suo miglior giro 12,58, vicino al passo del vecchio livello Base): i livelli agiscono anche sui rettilinei, il passo dei piloti è più vario ai livelli bassi e l'IA aspetta chi resta indietro. Valori in `data/difficulty.ts`. Si parte da Base.
+- Riferimenti sull'Ovale, giro medio dell'IA: Base 16,2 s, Intermedio 14,6, Avanzato 13,1, Pro 12,5, Super Pro 12,2.
+- **Aiuti alla guida** a Base (sterzo e frenata) e Intermedio (frenata), in `ai/assist.ts`; tasto H per toglierli. Modificano solo il comando, non la fisica.
+- **Imprevisti dell'IA** (richiesta dell'utente): uscite di pista, calo di potenza, ritiro. Valori in `data/incidents.ts` e `offsPerRace`. Mai per gli umani.
 - La scelta della difficoltà con i tasti 1-5 è provvisoria, fino ai menu della fase 4.
 
 ## Problemi aperti
 
-- **Chi parte in pole vince troppo spesso fra le IA** (70-90% delle gare sull'Ovale): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
+- La taratura della difficoltà si basa su giocatori simulati: va confermata da persone vere, soprattutto ragazzi alle prime armi.
+- **Chi parte in pole vince troppo spesso fra le IA** (50-60% delle gare sull'Ovale, oltre 80% a Super Pro): in aria libera gira 0,3-0,7 s più veloce del gruppo. Rivedere in fase 4 con piste più lente e auto diverse, poi in fase 7.
 - Le zone bagnate e di ghiaia hanno già la fisica ma nessuna pista le usa: arrivano con le piste della fase 4.
 - Partenza anticipata e semaforo: fase 3.
 

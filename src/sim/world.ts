@@ -14,6 +14,8 @@ export type SimEvent =
   | { type: 'collision'; car: number; other: number | null; impact: number }
   | { type: 'reset'; car: number };
 
+export type FaultKind = 'powerLoss' | 'retirement';
+
 export interface Entrant {
   car: CarState;
   lap: LapState;
@@ -24,6 +26,10 @@ export interface Entrant {
   stuckFor: number;
   wrongWayFor: number;
   collisionCooldown: number;
+  /** Breakdown in progress. */
+  fault: { kind: FaultKind; left: number } | null;
+  /** Retired: standing still at the side, no longer touched by anyone. */
+  out: boolean;
 }
 
 /** The physical world: same track, tuning and commands always give the same result. */
@@ -42,7 +48,8 @@ export class World {
   step(commands: readonly Command[]): SimEvent[] {
     const events: SimEvent[] = [];
     this.updateDraft();
-    this.entrants.forEach(({ car }, i) => {
+    this.entrants.forEach(({ car, out }, i) => {
+      if (out) return;
       car.immunity = Math.max(0, car.immunity - SIM_DT);
       if (stepCar(car, commands[i] ?? IDLE, this.tuning, SIM_DT)) {
         events.push({ type: 'boost', car: i });
@@ -50,6 +57,7 @@ export class World {
     });
     this.resolveContacts(events);
     this.entrants.forEach((entrant, i) => {
+      if (entrant.out) return;
       this.updatePosition(entrant, i, events);
       this.updateRecovery(entrant, i, commands[i] ?? IDLE, events);
     });
@@ -70,6 +78,8 @@ export class World {
       stuckFor: 0,
       wrongWayFor: 0,
       collisionCooldown: 0,
+      fault: null,
+      out: false,
     };
   }
 
@@ -78,8 +88,8 @@ export class World {
       const cos = Math.cos(car.heading);
       const sin = Math.sin(car.heading);
       let tow = 0;
-      for (const { car: other } of this.entrants) {
-        if (other === car) continue;
+      for (const { car: other, out } of this.entrants) {
+        if (other === car || out) continue;
         const dx = other.x - car.x;
         const dy = other.y - car.y;
         const gap = dx * cos + dy * sin;
@@ -97,9 +107,11 @@ export class World {
   private resolveContacts(events: SimEvent[]): void {
     const { entrants } = this;
     entrants.forEach((a, i) => {
+      if (a.out) return;
       a.collisionCooldown = Math.max(0, a.collisionCooldown - SIM_DT);
       for (let j = i + 1; j < entrants.length; j++) {
         const b = entrants[j] as Entrant;
+        if (b.out) continue;
         const impact = collideCars(a.car, b.car);
         this.report(i, j, impact, events);
         this.report(j, i, impact, events);

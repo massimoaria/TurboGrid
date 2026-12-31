@@ -6,8 +6,9 @@ import { wrapAngle } from '../sim/math';
 import type { Race } from '../sim/race';
 import { CarView } from './carView';
 import { Hud } from './hud';
-import { Banner, createHelp, createResults } from './overlays';
+import { Banner, createHelp, createResults, type AidsStatus } from './overlays';
 import { SkidMarks } from './skidMarks';
+import { Smoke } from './smoke';
 
 interface Pose {
   x: number;
@@ -25,6 +26,7 @@ export class RaceView {
   readonly view = new Container();
   private readonly cars: CarView[];
   private readonly skids: SkidMarks;
+  private readonly smoke = new Smoke();
   private readonly hud: Hud;
   private readonly banner = new Banner();
   private readonly help: Container;
@@ -36,14 +38,15 @@ export class RaceView {
     private readonly field: readonly FieldEntry[],
     private readonly player: number,
     difficulty: DifficultyId,
+    aids: AidsStatus,
     renderer: Renderer,
   ) {
     this.skids = new SkidMarks(renderer);
     this.cars = field.map(({ livery, human }) => new CarView(livery, human));
     this.hud = new Hud(race, field, player);
-    this.help = createHelp(difficulty);
+    this.help = createHelp(difficulty, aids);
     this.previous = this.poses();
-    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.hud.view, this.help, this.banner.view);
+    this.view.addChild(this.skids.view, ...this.cars.map((c) => c.view), this.smoke.view, this.hud.view, this.help, this.banner.view);
   }
 
   /** Call before each simulation step: rendering interpolates from here. */
@@ -51,7 +54,7 @@ export class RaceView {
     this.previous = this.poses();
   }
 
-  update(alpha: number, paused: boolean): void {
+  update(alpha: number, paused: boolean, seconds: number): void {
     const { race } = this;
     const states = race.world.entrants.map((e) => e.car);
     states.forEach((car, i) => {
@@ -66,6 +69,14 @@ export class RaceView {
       );
     });
     this.skids.update(states);
+    if (!paused) {
+      race.world.entrants.forEach(({ car, fault, out }, i) => {
+        if (fault || out) this.smoke.emit(car.x, car.y, out ? 0.35 : 1);
+        const view = this.cars[i]?.view;
+        if (view) view.alpha = out ? 0.6 : 1;
+      });
+      this.smoke.update(seconds);
+    }
     this.hud.update();
     this.help.visible = paused || race.phase === 'countdown';
     this.banner.show(paused ? t('paused') : this.message());
