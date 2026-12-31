@@ -44,7 +44,7 @@ npm run package   # installer per il sistema in uso, nella cartella release/
 Li compila GitHub (`.github/workflows/package.yml`) per macOS con Apple silicon e Windows a 64 bit:
 
 - **a mano:** scheda Actions → Package → Run workflow. I file restano allegati all'esecuzione per 7 giorni;
-- **con una versione:** `npm version patch`, poi `git push --follow-tags`. I file finiscono in una release in bozza, da pubblicare.
+- **con una versione:** `npm version patch`, poi `git push --follow-tags`. I file compaiono nella pagina Releases.
 
 Le app non sono firmate con un certificato a pagamento, quindi al primo avvio il sistema avvisa:
 

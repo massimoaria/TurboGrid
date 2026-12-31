@@ -1,6 +1,6 @@
 # Builds the apps for macOS (Apple silicon) and Windows (x64).
 # By hand from the Actions page: the files are attached to the run.
-# With a tag such as v0.1.0: they are also attached to a draft release.
+# With a tag such as v0.1.0: they are also published in the Releases page.
 name: Package
 on:
   workflow_dispatch:
@@ -52,10 +52,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Turbo Grid $GITHUB_REF_NAME" --generate-notes --draft
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Turbo Grid $GITHUB_REF_NAME" --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
