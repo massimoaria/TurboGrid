@@ -4,7 +4,9 @@
 
 <p align="center">Dodici monoposto, otto piste, tutto in una sola schermata.</p>
 
-<p align="center"><a href="https://github.com/massimoaria/TurboGrid/releases/latest"><b>Scarica per Mac e Windows</b></a></p>
+<p align="center">Creato da <b>Massimo Aria</b> e <b>Lorenzo Aria</b></p>
+
+<p align="center"><a href="https://massimoaria.github.io/TurboGrid/play/"><b>Prova subito nel browser</b></a> · <a href="https://github.com/massimoaria/TurboGrid/releases/latest"><b>Scarica per Mac e Windows</b></a> · <a href="https://massimoaria.github.io/TurboGrid/">Sito</a></p>
 
 ![Gara sotto la pioggia a Neon City](docs/neonCity.jpg)
 
@@ -124,6 +126,10 @@ Li compila GitHub (`.github/workflows/package.yml`) per macOS con Apple silicon 
 ## Note
 
 Nomi, auto, piloti e circuiti sono di fantasia. Grafica e suoni sono generati dal codice.
+
+## Autori
+
+Turbo Grid è un gioco di **Massimo Aria** e **Lorenzo Aria**.
 
 ## Licenza
 
