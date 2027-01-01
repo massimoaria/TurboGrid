@@ -4,7 +4,7 @@
 
 <p align="center">Dodici monoposto, otto piste, tutto in una sola schermata.</p>
 
-<p align="center">Creato da <b>Massimo Aria</b> e <b>Lorenzo Aria</b></p>
+<p align="center">Creato da <a href="https://massimoaria.com"><b>Massimo Aria</b></a> e <b>Lorenzo Aria</b></p>
 
 <p align="center"><a href="https://massimoaria.github.io/TurboGrid/play/"><b>Prova subito nel browser</b></a> · <a href="https://github.com/massimoaria/TurboGrid/releases/latest"><b>Scarica per Mac e Windows</b></a> · <a href="https://massimoaria.github.io/TurboGrid/">Sito</a></p>
 
@@ -129,7 +129,7 @@ Nomi, auto, piloti e circuiti sono di fantasia. Grafica e suoni sono generati da
 
 ## Autori
 
-Turbo Grid è un gioco di **Massimo Aria** e **Lorenzo Aria**.
+Turbo Grid è un gioco di **[Massimo Aria](https://massimoaria.com)** e **Lorenzo Aria**.
 
 ## Licenza
 
