@@ -4,3 +4,10 @@ dist/
 *.log
 results*.csv
 release/
+
+# Working notes, kept only on this computer
+/CLAUDE.md
+/HANDOFF.md
+/PROGRESS.md
+/tasks/
+/.claude/
