@@ -19,6 +19,7 @@ import { GuestSession, type Goodbye } from './net/guest';
 import { HostSession } from './net/host';
 import { HOST } from './net/link';
 import type { RoomChampionship, RoomRace, Seat } from './net/messages';
+import { fixCanvasBlending } from './render/canvasFallback';
 import { Demo } from './render/demo';
 import { RaceView, type RaceRole } from './render/raceView';
 import { createTrackView, type TrackView } from './render/trackView';
@@ -52,6 +53,7 @@ async function start(): Promise<void> {
     resolution: Math.min(2, window.devicePixelRatio || 1),
     preference: 'webgl',
   });
+  fixCanvasBlending(app);
   document.body.append(app.canvas);
 
   const tuning: Tuning = { ...DEFAULT_TUNING };
